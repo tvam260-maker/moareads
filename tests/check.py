@@ -46,6 +46,15 @@ for f in('wide.html','rec.html'):
 # 3. 앱 안 사용법이 README와 같다
 for a,b in(('README.md','lib/manual.json'),('README.en.md','lib/manual-en.json')):
     if json.loads(rd(b))['md']!=rd(a):bad.append(f'{b}가 {a}와 다릅니다')
+# 링크 미리보기: 카카오톡·페이스북이 읽는 제목, 설명, 그림이 있고 그림은 온전한 주소와 정해진 크기이다(설계 64)
+_og=dict(re.findall(r'<meta property="og:([\w:]+)" content="([^"]*)">',rd('index.html')));_c=R/'card.png'
+for k in('type','url','site_name','title','description','image','image:width','image:height'):
+    if not _og.get(k):bad.append(f'index.html에 링크 미리보기의 og:{k}가 없습니다')
+if not _c.exists():bad.append('링크 미리보기의 그림 card.png가 없습니다')
+else:
+    _b=_c.read_bytes();_w=[str(int.from_bytes(_b[i:i+4],'big'))for i in(16,20)]
+    if _b[:8]!=b'\x89PNG\r\n\x1a\n'or _w!=[_og.get('image:width'),_og.get('image:height')]:bad.append('card.png의 크기가 index.html에 적은 것과 다릅니다')
+if not re.fullmatch(r'https://moareads\.com/card\.png(\?v=\d+)?',_og.get('image','')):bad.append('og:image는 https://로 시작하는 card.png의 주소여야 합니다')
 # 앱과 두 판의 안내에 옛 주소가 남아 있지 않다
 for p in[*R.glob('*.js'),*R.glob('*.html'),*(R/'en').glob('*.js'),*(R/'editions').rglob('*.js'),*(R/'editions').rglob('rules.txt'),*(R/'lib').glob('manual*.json')]:
     if'tvam260-maker.github.io'in p.read_text(encoding='utf-8'):bad.append(f'{p.relative_to(R)}에 옛 주소가 남았습니다')

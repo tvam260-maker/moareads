@@ -6,11 +6,16 @@
 # 그림 설명서는 공개판의 화면을 찍은 것이다
 ! guide.html lib/guide/*
 
+# 링크 미리보기는 moareads.com의 것이다
+! card.png
+
 @ index.html
 - <meta name="description" content="PDF, 한글, Word, Excel, PowerPoint, EPUB, 그림, 동영상을 내 기기에서 읽고 고치는 앱, 모아리즈(MoaReads)">
 - <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#172f38"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="모아리즈">
 
 -   <button id="install" hidden>앱으로 설치</button><p id="hint" role="status" hidden></p><p id="off" role="status" style="font-weight:600" hidden></p>
+
+- <meta property="og:type" content="website"><meta property="og:url" content="https://moareads.com/"><meta property="og:site_name" content="모아리즈"><meta property="og:title" content="모아리즈"><meta property="og:description" content="문서·전자책·미디어를 한곳에서 보는 앱"><meta property="og:image" content="https://moareads.com/card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="책을 펼친 새 모아리즈 로고"><meta name="twitter:card" content="summary_large_image">
 
 -  data-pwa="1"
 
