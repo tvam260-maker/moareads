@@ -1065,7 +1065,7 @@ async def 고지와_라이선스와_접속_기록을_알린다(a):
     for f in[*ROOT.glob('*.js'),*ROOT.glob('*.html'),*(ROOT/'en').glob('*.js')]:host|=set(r_.findall(r"https?://([a-z0-9.-]+\.[a-z]{2,})",f.read_text(encoding='utf-8')))
     new=host-set(WHO)-OWN;assert not new,f'안내에 없는 바깥 주소: {new}'
     for loc in('ko-KR','en-US'):
-        p=await a.new(loc);await p.click('#about');t=await p.inner_text('#adlg');assert HANCOM in t,loc
+        p=await a.new(loc);await p.click('#about');t=await p.inner_text('#adlg');assert HANCOM in t,loc;assert ED or all(x in t for x in(('no password','without permission')if loc=='en-US'else('암호가 없습니다','재배포할 수는 없습니다'))),loc+' 자료를 다루는 방법'
         w=('Planned and developed by Jeidong Ryu (류제동)','Formerly MoaKit')if loc=='en-US'else('기획·개발: 류제동(Jeidong Ryu)','옛 이름은 모아글방, 모아킷');m=await p.inner_text('#maker');assert all(x in m for x in w),loc+' 만든 이 '+m;assert(('Contact: 'if loc=='en-US'else'문의: ')+'moareads.help@gmail.com')in m,loc+' 문의 '+m;h=await p.inner_text('#empty');assert '류제동'not in h and'Jeidong'not in h,loc+' 첫 화면에 성함이 있다'
         for x in['Google','jsDelivr']+(['Claude'if loc=='en-US'else'클로드']if ED else['GitHub','Hugging Face']):assert x in t,f'{loc} 접속 안내에 {x}가 없다'
         assert('접속 기록'in t)or('access records'in t),loc
