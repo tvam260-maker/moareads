@@ -265,7 +265,7 @@
 - **1단계: 텍스트 추출** (설치한 앱에서만 됩니다)
 + **1단계: 텍스트 추출**
 + 
-+ 이 앱에서는 받아쓰기가 되지 않습니다. 아래 순서로 모아글방 설치형(tvam260-maker.github.io/MoaKit)에서 받아쓴 뒤 **자료 옮기기**로 가져오거나, **자막 파일 붙이기**로 자막을 붙이십시오. 소리 파일은 이 앱에서 다시 열어야 하며, 이름을 바꾸면 같은 파일로 알아보지 못합니다.
++ 이 앱에서는 받아쓰기가 되지 않습니다. 아래 순서로 모아글방 설치형(moareads.com)에서 받아쓴 뒤 **자료 옮기기**로 가져오거나, **자막 파일 붙이기**로 자막을 붙이십시오. 소리 파일은 이 앱에서 다시 열어야 하며, 이름을 바꾸면 같은 파일로 알아보지 못합니다.
 
 - 소리와 글은 기기 밖으로 나가지 않습니다
 + 소리는 기기 밖으로 나가지 않으며, 글은 **보내기**를 누를 때만 고른 만큼 전송됩니다
@@ -381,7 +381,7 @@
 + - **Convert to DOCX** turns HWP, HWPX and PDF files into Word documents. With PDF, the layout is guessed from where the letters and lines are. It works best for papers and reports. Equations and complex pages will be messy. If a PDF has wrong text data (some card statements), choose reading the text: the letters are restored by comparing them with the picture, and the numbers come from the PDF. Check rare letters against the original. If a page has much text drawn as shapes, the app tells you and adds a picture of the page at the end. For such PDFs the save window also shows **Check with Claude**: send only the uncertain letters, or a whole page (black out anything private first). You see exactly what will be sent, and nothing is sent until you press the button.
 
 - turns speech into text, in the installed version only.
-+ shows the words of an audio file as it plays. Turning speech into text works only in the installed MoaReads (tvam260-maker.github.io/MoaKit), not here: transcribe there and bring the text over with **Move my data**, or attach a subtitle file. Press **Ask about this text** to ask about it, and press a time in the answer to play from there. In the installed version:
++ shows the words of an audio file as it plays. Turning speech into text works only in the installed MoaReads (moareads.com), not here: transcribe there and bring the text over with **Move my data**, or attach a subtitle file. Press **Ask about this text** to ask about it, and press a time in the answer to play from there. In the installed version:
 
 - This app does not translate. Translation, syntax analysis and explanat⋯es your own Claude limits, which are small on the free plan.
 + **Translate with Claude.** If you have no translation, choose the original and its pages, or paste the text (about 5 book pages at a time), pick a language and press **Translate with Claude**. About 10 key terms and an analysis of about 5 hard sentences are optional; turn them off to finish sooner. For one paragraph, use **⋯**, then **Analyse syntax (Claude)**. For a word or passage, select it in the original or the translation and press **Analyse syntax**, **Explain** or **Ask** at the bottom; a selection in the translation is explained together with the original it renders. The result is added under the paragraph, and that paragraph and its translation are sent to Claude (**Ask** also sends your question and the original of the paragraphs around it). **Copy to ask elsewhere** puts the source, the passage and the answer together so another AI or person can check it. It does not work on a public link: make your own copy of the app first. It uses your Claude limits. Treat the results as a draft and check them against the original.

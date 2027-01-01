@@ -228,7 +228,7 @@ if(!inWide&&(SP&&!WV||window.MOA_AI)&&A&&$('read')){
   // 클로드 앱 속 화면에서 음성이 하나도 없으면 글을 꺼내지 않고 여는 법만 알린다
   let sd;async function noSound(o){
     if(!sd){sd=el('dialog');sd.id='alno';sd.style.cssText='max-width:min(92vw,460px);font-size:18px;line-height:1.6';document.body.append(sd)}
-    const u=window.MOA_URL||'https://tvam260-maker.github.io/MoaKit/',c=el('p','',u);c.style.cssText='user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;font-size:16px';const m=el('p','',T('클로드 앱 안에서는 소리로 읽을 수 없습니다. 아래 주소를 복사해 크롬의 주소창에 붙여 넣고 여세요. 크롬에서는 기기 음성으로 읽습니다.','Reading aloud does not work inside the Claude app. Copy this address, paste it into the address bar of Chrome, and open it there.'));m.style.fontSize='18px';
+    const u=window.MOA_URL||'https://moareads.com/',c=el('p','',u);c.style.cssText='user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;font-size:16px';const m=el('p','',T('클로드 앱 안에서는 소리로 읽을 수 없습니다. 아래 주소를 복사해 크롬의 주소창에 붙여 넣고 여세요. 크롬에서는 기기 음성으로 읽습니다.','Reading aloud does not work inside the Claude app. Copy this address, paste it into the address bar of Chrome, and open it there.'));m.style.fontSize='18px';
     const cp=btn(T('주소 복사','Copy address'),async()=>{let ok=false;try{await navigator.clipboard.writeText(u);ok=true}catch{const r=document.createRange();r.selectNodeContents(c);const g=getSelection();g.removeAllRanges();g.addRange(r);try{ok=document.execCommand('copy')}catch{}}cp.textContent=ok?T('복사했습니다','Copied'):T('위 주소를 길게 눌러 복사하세요','Hold the address to copy it')});
     sd.replaceChildren(m,c,cp,btn(T('소리 없이 큰 글자로 보기','Show large text without sound'),()=>{sd.close();open({...o,mute:1})}),btn(T('닫기','Close'),()=>sd.close()));sd.showModal();
   }

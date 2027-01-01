@@ -1041,7 +1041,7 @@ async def 고지와_라이선스와_접속_기록을_알린다(a):
     for x in('heic2any 0.0.4','Copyright (c) 2020 Alex Corvi','Yahoo Inc.','https://github.com/strukturag/libheif','https://github.com/strukturag/libde265','GNU LESSER GENERAL PUBLIC LICENSE\n                       Version 3','GNU GENERAL PUBLIC LICENSE\n                       Version 3','Version 2.1, February 1999'):assert x in L,'LICENSE.txt에 없다: '+x
     # 코드가 부르는 바깥 주소는 모두 안내에 이름이 있어야 한다. 새 주소를 더하면 여기서 걸린다
     import re as r_;WHO={'cdn.jsdelivr.net':'jsDelivr','fonts.googleapis.com':'Google','fonts.gstatic.com':'Google','huggingface.co':'Hugging Face'}
-    host=set();OWN={'tvam260-maker.github.io','claude.ai','www.w3.org','www.idpf.org','www.daisy.org','purl.org','purl.oclc.org','schemas.openxmlformats.org','schemas.microsoft.com','www.hancom.co.kr','github.com'}
+    host=set();OWN={'moareads.com','claude.ai','www.w3.org','www.idpf.org','www.daisy.org','purl.org','purl.oclc.org','schemas.openxmlformats.org','schemas.microsoft.com','www.hancom.co.kr','github.com'}
     for f in[*ROOT.glob('*.js'),*ROOT.glob('*.html'),*(ROOT/'en').glob('*.js')]:host|=set(r_.findall(r"https?://([a-z0-9.-]+\.[a-z]{2,})",f.read_text(encoding='utf-8')))
     new=host-set(WHO)-OWN;assert not new,f'안내에 없는 바깥 주소: {new}'
     for loc in('ko-KR','en-US'):

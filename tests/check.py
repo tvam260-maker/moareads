@@ -34,6 +34,9 @@ for f in('wide.html','rec.html'):
 # 3. 앱 안 사용법이 README와 같다
 for a,b in(('README.md','lib/manual.json'),('README.en.md','lib/manual-en.json')):
     if json.loads(rd(b))['md']!=rd(a):bad.append(f'{b}가 {a}와 다릅니다')
+# 앱과 두 판의 안내에 옛 주소가 남아 있지 않다
+for p in[*R.glob('*.js'),*R.glob('*.html'),*(R/'en').glob('*.js'),*(R/'editions').rglob('*.js'),*(R/'editions').rglob('rules.txt'),*(R/'lib').glob('manual*.json')]:
+    if'tvam260-maker.github.io'in p.read_text(encoding='utf-8'):bad.append(f'{p.relative_to(R)}에 옛 주소가 남았습니다')
 # 4. 한국어 코드와 영어 코드의 뼈대가 같다. 글자(문자열)를 지우고 줄마다 견준다
 def bones(p):
     s=re.sub(r'^\s*//.*$','',rd(p),flags=re.M);out=[];i=0;n=len(s)
