@@ -11,7 +11,7 @@ MoaReads opens PDF, Hangul (HWP, HWPX), Word, Excel, PowerPoint, EPUB, Markdown,
 
 > **Developed with reference to Hancom's published Hangul document file (.hwp) format.** (본 제품은 한글과컴퓨터의 ᄒᆞᆫ글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.)
 
-Planned and developed by Jeidong Ryu (류제동). A personal project, not a project or service of any institution. Formerly MoaKit (모아킷). Contact: moareads.help@gmail.com
+Planned and developed by Jeidong Ryu (류제동). A personal project, not a project or service of any institution. Formerly MoaKit (모아킷); in Korean also 모아글방. Contact: moareads.help@gmail.com
 > An unofficial preview, not affiliated with Hancom, Microsoft or Adobe. The screen may differ from the original, so check important content against it.
 
 ## Terms of use
