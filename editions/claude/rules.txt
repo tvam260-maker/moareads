@@ -147,3 +147,10 @@
 - document.body.append(e)}})})();
 + document.body.append(e)}})})();
 +< ver.js
+
+# 보안 정책과 그 안내는 공개판의 것이다. 클로드는 제 정책을 따로 두고, 문답판은 보내는 것이 달라 안내도 다르다
+@ index.html wide.html pair.html
+- <meta http-equiv="Content-Security-Policy"⋯<!--csp-->
+
+@ index.html wide.html
+- <div id="safe">⋯</ul></div>

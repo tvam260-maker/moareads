@@ -4,6 +4,18 @@ R=pathlib.Path(__file__).resolve().parent.parent;bad=[];rd=lambda p:(R/p).read_t
 if'--fix'in sys.argv:
     for a,b in(('README.md','lib/manual.json'),('README.en.md','lib/manual-en.json')):
         end='\n'if rd(b).endswith('\n')else'';(R/b).write_text(json.dumps({'md':rd(a)},ensure_ascii=False)+end,encoding='utf-8')
+# 0. 콘텐츠 보안 정책: 여기에만 적고 --fix로 네 화면에 넣는다. 문서를 거르는 일이 뚫려도 정해진 곳 밖으로 나가지 못하게 하는 둘째 방어선이다(설계 61)
+#    unsafe-eval: HEIC 부품(libheif)이 함수를 글로 만들어 쓴다. 화면에 들어온 글을 코드로 돌리는 것은 unsafe-inline이 없어 막힌다
+_p=rd('parts.js');_n=re.search(r"\bN='([^']+)'",_p)[1];_h=re.findall(r"^'([^']+)':'([\w+/=]{44})'",_p,re.M)
+_map=json.dumps({'imports':{},'integrity':{_n+k:'sha256-'+x for k,x in _h if k.startswith('@audio')}},separators=(',',':'))
+_map="'sha256-"+__import__('base64').b64encode(hashlib.sha256(_map.encode()).digest()).decode()+"'"  # parts.js가 끼워 넣는 부품 지문표
+CSP='; '.join(["default-src 'self'",f"script-src 'self' blob: 'unsafe-eval' {_map} https://cdn.jsdelivr.net","style-src 'self' blob: 'unsafe-inline' https://fonts.googleapis.com","font-src 'self' blob: data: https://fonts.gstatic.com","img-src 'self' blob: data:","media-src 'self' blob: data:","connect-src 'self' blob: data: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co","worker-src 'self' blob:","frame-src 'self' blob:","object-src 'none'","base-uri 'none'","form-action 'self'"])
+_m='<meta http-equiv="Content-Security-Policy" content="'+CSP+'"><!--csp-->'
+for _f in('index.html','wide.html','rec.html','pair.html'):
+    _s=rd(_f);_s2=re.sub(r'<meta http-equiv="Content-Security-Policy".*?<!--csp-->\n','',_s);_s2=_s2.replace('<meta charset="utf-8">','<meta charset="utf-8">'+_m+'\n',1)
+    if _s2!=_s:
+        if'--fix'in sys.argv:(R/_f).write_text(_s2,encoding='utf-8')
+        else:bad.append(f'{_f}의 보안 정책이 다릅니다. python3 tests/check.py --fix')
 sw=rd('sw.js');core=re.findall(r'"([^"]+)"',sw[sw.index('CORE='):sw.index('];')])
 # 1. 설치형이 미리 받는 파일이 모두 있고, 판 번호가 그 내용과 맞는다. 어긋나면 이용자의 앱이 새 판을 받지 못한다
 import base64
