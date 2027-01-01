@@ -6,6 +6,9 @@
 # 그림 설명서는 공개판의 화면을 찍은 것이다
 ! guide.html lib/guide/*
 
+# 개인정보처리방침은 moareads.com의 것이다
+! privacy.html
+
 # 링크 미리보기는 moareads.com의 것이다
 ! card.png
 
@@ -159,3 +162,5 @@
 
 @ index.html wide.html
 - <div id="safe">⋯</ul></div>
+
+- <p class="priv"><a href="privacy.html">개인정보처리방침</a></p>

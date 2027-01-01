@@ -328,6 +328,21 @@ async def 가운데만_다른_소리는_다른_파일이다(a):
     for m,k in((0,K[0]),(1,K[1])):await a.open(p,('같은이름.wav',wav(150,m)));eq(await p.evaluate('moa.state().key'),k,'다시 열면 같은 파일')
     import hashlib;b=wav(150);h='같은이름.wav|%d|'%len(b);eq(K[0],hashlib.sha256(h.encode()+b[:1<<20]+b[-(1<<16):]).hexdigest()[:32],'먼저 남긴 표시가 이어지는 이름표')
 @test
+async def 새_글의_줄이_PC에서_너무_길지_않다(a):
+    W_="(()=>{const e=document.getElementById('enote'),c=getComputedStyle(e);return[Math.round((e.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight))/parseFloat(c.fontSize)),Math.round(parseFloat(c.paddingLeft)),Math.abs(parseFloat(c.paddingLeft)-parseFloat(c.paddingRight))<1,Math.round(e.getBoundingClientRect().width)>=innerWidth-1]})()"
+    for w in(1440,900):
+        p=await a.new(w=w);await p.click('#newnote');n,_,same,full=await p.evaluate(W_);assert 36<=n<=42 and same and full,f'너비 {w}: 한 줄 {n}자, 가운데 {same}, 바탕 {full}'
+    p=await a.new(w=390);await p.click('#newnote');eq((await p.evaluate(W_))[1:],[16,True,True],'폰은 그대로')
+@test
+async def 개인정보처리방침을_연다(a):
+    if ED:return'건너뜀: 공개판에만 있다'
+    for loc,h in(('ko-KR',''),('en-US','#en')):
+        p=await a.new(loc);await p.click('#about');await p.click('#adlg .priv a');await p.wait_for_url('**/privacy.html'+h);t=await p.inner_text('body')
+        for x in('GitHub','Google','jsDelivr','Hugging Face','moareads.help@gmail.com','인터넷 음성','online voice','류제동'):assert x in t,x
+        assert await p.evaluate('document.documentElement.scrollWidth<=innerWidth'),'옆으로 넘친다';eq(p.context.csp,[]);await p.go_back();await p.wait_for_function('window.moaGuard');assert await p.is_visible('#empty')
+    # 설치한 앱에서도 첫 화면이 아니라 이 글이 열리고, 인터넷이 없어도 열린다
+    p=await a.new(sw='allow');await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.context.set_offline(True);await p.goto(U+'privacy.html');assert'개인정보처리방침'in await p.title()
+@test
 async def 새_글_저장에_실패하면_다시_저장한다(a):
     p=await a.new();await p.click('#newnote');await p.fill('#enote','처음');await p.wait_for_timeout(1200)
     await p.evaluate("()=>{window.PUT=IDBObjectStore.prototype.put;window.BACK=()=>{IDBObjectStore.prototype.put=PUT};IDBObjectStore.prototype.put=function(...a){const r=PUT.apply(this,a);this.transaction.abort();return r}}");await p.fill('#enote','처음 그리고 나중');await p.wait_for_timeout(1300);await p.evaluate('BACK()')

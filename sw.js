@@ -1,6 +1,6 @@
 // 파일을 고쳐 올릴 때마다 아래 VERSION을 바꾸면 이용자의 앱이 다음 실행 때 새로 받는다
-const VERSION='8b042311df',CACHE='app-'+VERSION,LATER='later';
-const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "unmix.js", "book.js", "boot.js", "parts.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js", "wmemo.js", "upd.js", "aloud.js", "pairbox.js", "zipbox.js", "savedir.js", "wait.js", "lzh.js", "shot.js", "guard.js", "flat.js", "pair.html", "guide.html", "pair.js", "pair-read.js", "pair-align.js", "pair-lex.js", "pair-ai.js"];
+const VERSION='d4fc17f8bd',CACHE='app-'+VERSION,LATER='later';
+const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "unmix.js", "book.js", "boot.js", "parts.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js", "wmemo.js", "upd.js", "aloud.js", "pairbox.js", "zipbox.js", "savedir.js", "wait.js", "lzh.js", "shot.js", "guard.js", "flat.js", "pair.html", "guide.html", "privacy.html", "pair.js", "pair-read.js", "pair-align.js", "pair-lex.js", "pair-ai.js"];
 // 처음 쓸 때 받는 이 앱의 파일과 지문. tests/check.py --fix가 적는다
 const LIB={'icons/apple-180.png':'v/+Us43pMTlch8FpFHa6EKuI7uyGT7wWc8QngRa1ZDc=',
 'icons/icon-512.png':'reMRSfPuOuG24WPuPhcE14PutIj7SC5u47iwaLy3Tl4=',
@@ -79,7 +79,7 @@ self.addEventListener('fetch',e=>{
   if(r.method==='POST'&&mine&&u.pathname.endsWith('/share')){e.respondWith(receive(r));return}
   if(r.method!=='GET')return;
   if(mine){e.respondWith((async()=>{
-    const look=(async()=>{const c=await caches.open(CACHE);return r.mode==='navigate'&&!/(wide|rec|pair|guide)\.html/.test(r.url)?c.match('./'):c.match(r,{ignoreSearch:true})})().catch(x=>(console.error('cache',x),null));
+    const look=(async()=>{const c=await caches.open(CACHE);return r.mode==='navigate'&&!/(wide|rec|pair|guide|privacy)\.html/.test(r.url)?c.match('./'):c.match(r,{ignoreSearch:true})})().catch(x=>(console.error('cache',x),null));
     const hit=await soonOr(look);if(hit&&hit!==LATE)return hit;
     if(hit===LATE){try{return await fetch(r)}catch(x){const h=await look;if(h)return h;throw x}} // 인터넷도 없으면 보관함을 끝까지 기다린다
     return own(r)})());return}
