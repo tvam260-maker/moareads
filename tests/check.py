@@ -55,6 +55,9 @@ else:
     _b=_c.read_bytes();_w=[str(int.from_bytes(_b[i:i+4],'big'))for i in(16,20)]
     if _b[:8]!=b'\x89PNG\r\n\x1a\n'or _w!=[_og.get('image:width'),_og.get('image:height')]:bad.append('card.png의 크기가 index.html에 적은 것과 다릅니다')
 if not re.fullmatch(r'https://moareads\.com/card\.png(\?v=\d+)?',_og.get('image','')):bad.append('og:image는 https://로 시작하는 card.png의 주소여야 합니다')
+# 세 화면의 로고가 같다(설계 65)
+_l=[re.findall(r'<svg viewBox="[^"]*" aria-hidden="true"><rect.*?</svg>',rd(f),re.S)for f in('index.html','wide.html','rec.html')]
+if len(_l[0])!=1 or _l[1]!=_l[0]or _l[2]!=_l[0]:bad.append('index.html, wide.html, rec.html의 로고가 서로 다릅니다')
 # 앱과 두 판의 안내에 옛 주소가 남아 있지 않다
 for p in[*R.glob('*.js'),*R.glob('*.html'),*(R/'en').glob('*.js'),*(R/'editions').rglob('*.js'),*(R/'editions').rglob('rules.txt'),*(R/'lib').glob('manual*.json')]:
     if'tvam260-maker.github.io'in p.read_text(encoding='utf-8'):bad.append(f'{p.relative_to(R)}에 옛 주소가 남았습니다')
