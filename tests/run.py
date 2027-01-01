@@ -244,6 +244,15 @@ async def 인터넷_없이_열기(a):
     if ED:return'건너뜀: 설치형에만 있다'
     p=await a.new(sw='allow');await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.context.unroute_all();await p.context.set_offline(True);await p.reload();await p.wait_for_function('window.moaGuard',timeout=20000);await a.open(p,F/'long.pdf');await p.click('#home');await pair(a,p)
 @test
+async def 보관함이_답하지_않아도_열린다(a):
+    # 2027-01-01 갤럭시: 서비스 워커가 보관함의 답을 끝없이 기다려 앱이 시작 그림에서 멈추었다
+    if ED:return'건너뜀: 설치형에만 있다'
+    import time
+    HOLD="let STUCK=false;self.addEventListener('message',e=>{if(e.data==='stuck')STUCK=true});const _o=caches.open.bind(caches);caches.open=(...a)=>STUCK?new Promise(()=>{}):_o(...a);\n"
+    c=await a.b.new_context(locale='ko-KR');a.ctx.append(c);src=(R/'sw.js').read_text(encoding='utf-8')
+    await c.route('**/sw.js',lambda r:r.fulfill(body=HOLD+src,content_type='text/javascript'));p=await c.new_page();await p.goto(U);await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.wait_for_timeout(1200)
+    await p.evaluate("navigator.serviceWorker.controller.postMessage('stuck')");await p.wait_for_timeout(300);t=time.time();await p.goto(U,timeout=40000,wait_until='commit');await p.wait_for_function('window.moaGuard&&window.moaPair',timeout=40000);assert time.time()-t<30,f'{time.time()-t:.0f}초'
+@test
 async def 판마다_다른_기능(a):
     want={'':'install move','kit':'newer move','ask':'askb move','test':'clsb move'}[ED].split();none={'':'newer askb clsb','kit':'askb clsb install','ask':'clsb newer install','test':'askb newer install'}[ED].split()
     for l in('ko-KR','en-US'):

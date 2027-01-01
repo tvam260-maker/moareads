@@ -68,29 +68,36 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
   await Promise.allSettled(EXTRA.map(u=>part(new Request(u),partHash(u))));
   await self.skipWaiting();
 })()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('app-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
+// 보관함이 답하지 않는 일이 있다(2027-01-01 갤럭시). 그때 기다리기만 하면 앱이 시작 그림에서 멈추므로, 정한 시간이 지나면 기다리지 않고 인터넷에서 받는다
+const within=(p,ms,v)=>new Promise((k,n)=>{const t=setTimeout(()=>k(v),ms);p.then(x=>{clearTimeout(t);k(x)},x=>{clearTimeout(t);n(x)})});let slow=0; // slow: 답이 없었던 때. 그 뒤 1분은 짧게만 기다린다
+const LATE={},soonOr=async p=>{const x=await within(p,Date.now()-slow<6e4?300:4000,LATE);if(x===LATE)slow=Date.now();return x};
+// 보관해 둔 부품을 찾는다. 답이 없거나 상했으면 없는 것으로 친다. 넣는 일은 기다리지 않는다
+const later=async u=>{const l=caches.open(LATER),x=await soonOr(l.then(c=>c.match(u)).catch(()=>undefined));return x===LATE?undefined:x},stow=(u,y)=>{caches.open(LATER).then(c=>c.put(u,y)).catch(()=>{})},drop=u=>{caches.open(LATER).then(c=>c.delete(u)).catch(()=>{})};
+self.addEventListener('activate',e=>e.waitUntil((async()=>{await within((async()=>{for(const k of await caches.keys())if(k.startsWith('app-')&&k!==CACHE)await caches.delete(k)})().catch(e=>console.error('old caches',e)),5000);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{
   const r=e.request,u=new URL(r.url),mine=u.origin===location.origin;
   if(r.method==='POST'&&mine&&u.pathname.endsWith('/share')){e.respondWith(receive(r));return}
   if(r.method!=='GET')return;
   if(mine){e.respondWith((async()=>{
-    const c=await caches.open(CACHE),hit=r.mode==='navigate'&&!/(wide|rec|pair|guide)\.html/.test(r.url)?await c.match('./'):await c.match(r,{ignoreSearch:true});if(hit)return hit;
+    const look=(async()=>{const c=await caches.open(CACHE);return r.mode==='navigate'&&!/(wide|rec|pair|guide)\.html/.test(r.url)?c.match('./'):c.match(r,{ignoreSearch:true})})().catch(x=>(console.error('cache',x),null));
+    const hit=await soonOr(look);if(hit&&hit!==LATE)return hit;
+    if(hit===LATE){try{return await fetch(r)}catch(x){const h=await look;if(h)return h;throw x}} // 인터넷도 없으면 보관함을 끝까지 기다린다
     return own(r)})());return}
   if(/^(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname))e.respondWith(keep(r));
 });
 // 지문이 있는 부품은 받은 것도 보관해 둔 것도 견주어 보고, 다르면 버린다
-async function part(r,h){const l=await caches.open(LATER),same=async x=>{if(!x||x.type==='opaque'||!x.ok)return null;const b=await x.arrayBuffer();return await partSum(b)===h?new Response(b,{status:200,headers:{'Content-Type':x.headers.get('Content-Type')||'text/javascript','Access-Control-Allow-Origin':'*'}}):null};
-  const old=await l.match(r.url),ok=await same(old);if(ok)return ok;if(old)await l.delete(r.url);
+async function part(r,h){const same=async x=>{if(!x||x.type==='opaque'||!x.ok)return null;const b=await x.arrayBuffer();return await partSum(b)===h?new Response(b,{status:200,headers:{'Content-Type':x.headers.get('Content-Type')||'text/javascript','Access-Control-Allow-Origin':'*'}}):null};
+  const old=await later(r.url),ok=await same(old);if(ok)return ok;if(old)drop(r.url);
   const x=await fetch(r.url,{mode:'cors',credentials:'omit',cache:old?'reload':'default'});if(!x.ok)return x;const y=await same(x);if(!y){console.error('part changed',r.url);return Response.error()}
-  l.put(r.url,y.clone()).catch(()=>{});return y}
+  stow(r.url,y.clone());return y}
 // 이 앱의 파일: 보관해 둔 것의 지문이 이 판의 것과 같을 때만 쓰고, 다르면 새로 받는다. 받을 수 없으면(인터넷 없음) 있던 것을 쓴다
 async function own(r){const u=r.url.split(/[?#]/)[0],h=LIB[u.slice(new URL('./',location).href.length)];if(!h)return fetch(r);
-  const l=await caches.open(LATER),old=await l.match(u);if(old&&old.headers.get('X-Sum')===h)return old;
-  const wrap=(b,x)=>new Response(b,{headers:{'Content-Type':x.headers.get('Content-Type')||'application/octet-stream','X-Sum':h}}),put=y=>{l.put(u,y.clone()).catch(()=>{});return y};
+  const old=await later(u);if(old&&old.headers.get('X-Sum')===h)return old;
+  const wrap=(b,x)=>new Response(b,{headers:{'Content-Type':x.headers.get('Content-Type')||'application/octet-stream','X-Sum':h}}),put=y=>{stow(u,y.clone());return y};
   if(old){const b=await old.clone().arrayBuffer();if(await partSum(b)===h)return put(wrap(b,old))}
   let x;try{x=await fetch(u,{cache:'no-cache'})}catch(e){if(old)return old;throw e}
   if(!x.ok)return old||x;const b=await x.clone().arrayBuffer();return await partSum(b)===h?put(wrap(b,x)):x}
-async function keep(r){const h=partHash(r.url);if(h)return part(r,h);const l=await caches.open(LATER),hit=await l.match(r.url);if(hit)return hit;const x=await fetch(r);if(x.ok||x.type==='opaque')l.put(r.url,x.clone()).catch(()=>{});return x}
+async function keep(r){const h=partHash(r.url);if(h)return part(r,h);const hit=await later(r.url);if(hit)return hit;const x=await fetch(r);if(x.ok||x.type==='opaque')stow(r.url,x.clone());return x}
 // 공유 시트에서 온 파일을 기기 안에 잠시 두고 앱 화면으로 넘긴다
 async function receive(r){
   try{const f=(await r.formData()).getAll('files').filter(x=>x instanceof File&&x.size),c=await caches.open('shared');for(const k of await c.keys())await c.delete(k);
