@@ -1,5 +1,6 @@
 // 문서 필기·서명(시험판). PDF, 한글, Word의 원본 화면 위에 펜으로 쓰고, 원본은 둔 채 새 PDF로 저장한다. 두 언어를 함께 담는다
 // 문서는 app.js가 내놓는 window.moaPen으로만 다룬다. 필기는 이 브라우저의 'moapen'에 문서의 지문(D.key)마다 따로 둔다. 파일은 어디에도 전송하지 않는다
+// 필기장: 빈 종이를 PDF로 만들어 여는 것이다. 쓰기, 확대, 지우기는 문서와 같다. 열쇠는 'book:번호'이고 종이의 모양은 필기와 함께 book {paper, wide, pages}에 둔다
 // 획: {i 번호, n 쪽, c 색, w 굵기(pt), p [x,y,…], g 서명 묶음}. 좌표는 배율 1로 그린 쪽(돌린 뒤)의 왼쪽 위에서 잰 pt다. PDF 좌표로는 저장할 때 바꾼다
 const $=i=>document.getElementById(i),en=window.UILANG==='en',T=(k,e)=>en?e:k,NS='http://www.w3.org/2000/svg';
 const el=(n,o={},...k)=>{const e=document.createElement(n);for(const[a,b]of Object.entries(o))a in e&&a!=='role'?e[a]=b:e.setAttribute(a,b);e.append(...k);return e};
@@ -30,14 +31,39 @@ function curve(p,to){
 const segD=(x,y,a,b,c,d)=>{const u=c-a,v=d-b,l=u*u+v*v,t=l?Math.max(0,Math.min(1,((x-a)*u+(y-b)*v)/l)):0;return Math.hypot(x-a-t*u,y-b-t*v)};
 const near=(s,x,y,tol)=>{const p=s.p,k=tol+s.w/2;if(p.length<4)return Math.hypot(x-p[0],y-p[1])<=k;for(let i=0;i<p.length-2;i+=2)if(segD(x,y,p[i],p[i+1],p[i+2],p[i+3])<=k)return true;return false};
 
+// ---------- 필기장의 종이 ----------
+const tag=b=>'moabook '+b.id,size=b=>b.wide?[595,420]:[420,595],PAPERS=[['line',T('줄','Lined')],['grid',T('모눈','Grid')],['plain',T('흰 종이','Plain')]];
+// 종이에 미리 그어 둔 줄 [x1,y1,x2,y2]
+function rules0(b){const[w,h]=size(b),L=[];if(b.paper==='line')for(let y=54;y<h-20;y+=24)L.push([24,y,w-24,y]);else if(b.paper==='grid'){for(let x=14;x<w;x+=14)L.push([x,0,x,h]);for(let y=14;y<h;y+=14)L.push([0,y,w,y])}return L}
+const INK0='0.8 0.85 0.9',INKC='#ccd9e6',r3=x=>(+x).toFixed(3).replace(/\.?0+$/,'');
+// b의 종이에 list의 필기를 선으로 얹은 PDF. pages: 넣을 쪽 번호
+function bookPdf(b,title,pages,list){
+  const te=new TextEncoder,[w,h]=size(b),B=[],at=[];let off=0;const add=t=>{const u=te.encode(t);B.push(u);off+=u.length},obj=(n,d)=>{at[n]=off;add(`${n} 0 obj\n${d}\nendobj\n`)};
+  const base=rules0(b).map(([a,c,d,e])=>`${a} ${h-c} m ${d} ${h-e} l`).join(' ');
+  add('%PDF-1.4\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_,i)=>4+i*2+' 0 R').join(' ')}] >>`);
+  obj(3,`<< /Title <FEFF${Array.from({length:title.length},(_,i)=>title.charCodeAt(i).toString(16).padStart(4,'0')).join('').toUpperCase()}> /Producer (MoaReads) >>`);
+  pages.forEach((n,i)=>{const C=base?[`q ${INK0} RG 0.5 w ${base} S Q`]:[];C.push('1 J 1 j');
+    for(const s of list)if(s.n===n){const c=COLORS.find(c=>c[0]===s.c)?.[2]||[17,17,17],l=curve(s.p,(x,y)=>[x,h-y]).lines,d=[`${c.map(v=>r3(v/255)).join(' ')} RG ${r3(s.w)} w ${r3(l[4])} ${r3(l[5])} m`];for(let j=6;j<l.length;j+=6)d.push(isNaN(l[j])?`${r3(l[j+4])} ${r3(l[j+5])} l`:l.slice(j,j+6).map(r3).join(' ')+' c');C.push(d.join(' ')+' S')}
+    const t=C.join('\n'),k=4+i*2;obj(k,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << >> /Contents ${k+1} 0 R >>`);obj(k+1,`<< /Length ${t.length} >>\nstream\n${t}\nendstream`)});
+  const x=off;add(`xref\n0 ${at.length}\n0000000000 65535 f \n${at.slice(1).map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${at.length} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${x}\n%%EOF\n`);
+  return new Blob(B,{type:'application/pdf'});
+}
+// 한 쪽을 그림으로. k: 배율
+async function bookPng(b,n,list,k=4){
+  const[w,h]=size(b),c=document.createElement('canvas');c.width=w*k;c.height=h*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(k,k);x.strokeStyle=INKC;x.lineWidth=.5;x.beginPath();for(const[a,d,e,f]of rules0(b)){x.moveTo(a,d);x.lineTo(e,f)}x.stroke();
+  x.lineCap=x.lineJoin='round';for(const s of list)if(s.n===n){x.strokeStyle=s.c;x.lineWidth=s.w;x.stroke(new Path2D(path(s.p)))}
+  const o=await new Promise(r=>c.toBlob(r,'image/png'));c.width=0;if(!o)throw Error('png');return o;
+}
+
 function start(M){
   const main=$('main'),pages=$('pages'),say=(t,x)=>window.moaSave.say(t,x);
   let on=false,key='',ink=[],undo=[],redo=[],color=0,width=1,tool='pen',finger=null,blocked='',seq=0,loadJob=0,ready=Promise.resolve();
   try{const o=JSON.parse(localStorage.getItem('penset')||'{}');if(COLORS[o.c])color=o.c;if(WIDTHS[o.w])width=o.w}catch{}
   const keepSet=()=>{try{localStorage.setItem('penset',JSON.stringify({c:color,w:width}))}catch{}};
+  let book=null; // 지금 연 필기장 {id, name, paper, wide, pages}
   const isPdf=()=>M.D?.kind==='pdf',can1=()=>KINDS.includes(M.D?.kind);
   // 필기를 묶는 열쇠. Word의 "변경 내용"을 켜면 줄 자리가 달라지므로 따로 둔다
-  const keyOf=()=>can1()?M.D.key+(M.D.kind==='docx'&&$('chg').getAttribute('aria-pressed')==='true'?'#chg':''):'';
+  const keyOf=()=>book&&M.D?.meta?.title===tag(book)?'book:'+book.id:can1()?M.D.key+(M.D.kind==='docx'&&$('chg').getAttribute('aria-pressed')==='true'?'#chg':''):'';
 
   // ---------- 화면 ----------
   document.head.append(el('style',{textContent:`
@@ -61,11 +87,12 @@ function start(M){
   const wb=WIDTHS.map(([w,t],i)=>{const b=btn('',()=>{width=i;tool='pen';keepSet();bar()},{className:'pw0',title:t,ariaLabel:t}),x=el('i');x.style.height=[2,4,8][i]+'px';b.append(x);return b});
   const er=btn(T('지우개','Eraser'),()=>{tool=tool==='erase'?'pen':'erase';bar()},{id:'perase'}),ub=btn('↶',()=>back(),{id:'pundo',title:T('실행 취소','Undo'),ariaLabel:T('실행 취소','Undo')}),rb=btn('↷',()=>forth(),{id:'predo',title:T('다시 실행','Redo'),ariaLabel:T('다시 실행','Redo')});
   const sb=btn(T('서명','Sign'),()=>pad(),{id:'psign'}),save=btn(T('저장','Save'),()=>askSave(),{id:'psave',className:'pick'}),cl=btn(T('닫기','Close'),()=>exit(),{id:'pclose'});
+  const ab=btn(T('쪽 더하기','Add page'),()=>addPage(),{id:'paddp',hidden:true});
   const ht=el('span',{role:'status'}),hb=btn('',()=>hintDo?.(),{id:'phintb'}),hc=btn(T('취소','Cancel'),()=>dropSign(),{id:'psno'}),hint=el('div',{className:'row',id:'penhint'},ht,hc,hb);let hintDo=null;
-  const box=el('div',{id:'penbar',hidden:true,role:'toolbar',ariaLabel:T('필기 도구','Writing tools')},hint,el('div',{className:'row'},...cb,...wb,er),el('div',{className:'row'},ub,rb,sb,save,cl));main.after(box);
+  const box=el('div',{id:'penbar',hidden:true,role:'toolbar',ariaLabel:T('필기 도구','Writing tools')},hint,el('div',{className:'row'},...cb,...wb,er),el('div',{className:'row'},ub,rb,sb,ab,save,cl));main.after(box);
   function bar(){
     cb.forEach((b,i)=>b.setAttribute('aria-pressed',tool==='pen'&&i===color));wb.forEach((b,i)=>b.setAttribute('aria-pressed',tool==='pen'&&i===width));er.setAttribute('aria-pressed',tool==='erase');
-    ub.disabled=!undo.length;rb.disabled=!redo.length;save.disabled=!ink.length;
+    sb.hidden=!!book;ab.hidden=!book;ub.disabled=!undo.length;rb.disabled=!redo.length;save.disabled=!ink.length;
     for(const b of[...cb,...wb,er,sb])b.disabled=!!sign;if(sign)ub.disabled=rb.disabled=save.disabled=true;
     document.body.classList.toggle('erasing',on&&tool==='erase');document.body.classList.toggle('placing',on&&!!sign);
     let t='',b='';hintDo=null;hc.hidden=!sign;hb.className='';
@@ -95,7 +122,7 @@ function start(M){
 
   // ---------- 고치기와 되돌리기. 고칠 때마다 곧바로 보관한다 ----------
   let wq=Promise.resolve(),warned=false;
-  function store(){const k=key,v=ink.length?{v:1,t:Date.now(),name:window.moaMark.file?.name||'',ink:ink.slice()}:null;
+  function store(){const k=key,v=ink.length?book?{v:1,t:Date.now(),name:book.name,ink:ink.slice(),book:{paper:book.paper,wide:book.wide,pages:book.pages}}:{v:1,t:Date.now(),name:window.moaMark.file?.name||'',ink:ink.slice()}:null;
     wq=wq.catch(()=>{}).then(()=>putInk(k,v)).then(()=>{box.dataset.saved=v?ink.length:0},e=>{console.error(e);if(!warned){warned=true;say(T('이 브라우저가 저장을 막고 있어 필기가 앱에 남지 않습니다. 닫기 전에 "저장"으로 파일을 만드십시오.','This browser blocks storage, so your writing is not kept. Use Save before you close.'))}})}
   function apply(add,del){const d=new Set(del.map(s=>s.i)),ns=new Set([...add,...del].map(s=>s.n));ink=ink.filter(s=>!d.has(s.i)).concat(add);ns.forEach(n=>refresh(n));store();bar()}
   function commit(add,del){if(!add.length&&!del.length)return;undo.push([add,del]);if(undo.length>300)undo.shift();redo=[];apply(add,del)}
@@ -174,12 +201,13 @@ function start(M){
     on=true;tool='pen';open.setAttribute('aria-pressed','true');document.body.classList.add('penning');box.hidden=false;getSelection()?.removeAllRanges();bar();refresh();
   }
   let can={edit:true,note:true};
-  function exit(){if(!on)return;end(false);dropSign();pan=null;on=false;fingers.clear();multi=penOn=false;open.setAttribute('aria-pressed','false');document.body.classList.remove('penning','erasing','placing');box.hidden=true;if(ink.length&&can1())say(T('필기는 이 앱에만 남아 있습니다. 다른 앱에서 보려면 "필기" 안의 "저장"으로 새 PDF를 만드십시오.','Your writing is kept only in this app. To see it elsewhere, make a new PDF with Save under Write.'),true)}
+  // stay: 다른 문서로 넘어가는 중이다. 필기장은 닫으면 첫 화면으로 간다
+  function exit(stay){if(!on)return;end(false);dropSign();pan=null;on=false;fingers.clear();multi=penOn=false;open.setAttribute('aria-pressed','false');document.body.classList.remove('penning','erasing','placing');box.hidden=true;if(book){if(!stay)$('home').click();return}if(ink.length&&can1()&&!stay)say(T('필기는 이 앱에만 남아 있습니다. 다른 앱에서 보려면 "필기" 안의 "저장"으로 새 PDF를 만드십시오.','Your writing is kept only in this app. To see it elsewhere, make a new PDF with Save under Write.'),true)}
   addEventListener('moapenclose',()=>sign?dropSign():exit());
   function doc(){
     const k=keyOf();open.hidden=!k;if(k===key&&k&&ink.length)return refresh(0);
-    exit();key=k;ink=[];undo=[];redo=[];if(!k)return;const j=++loadJob;
-    ready=wq.catch(()=>{}).then(()=>getInk(k)).then(v=>{if(j!==loadJob||!v?.ink?.length)return;ink=v.ink;refresh(0);bar();setTimeout(()=>{if(key===k)say(T(`필기 ${ink.length}획을 불러왔습니다.`,`Restored ${ink.length} strokes.`),'brief')},120)}).catch(e=>console.error(e));
+    exit(true);if(!k.startsWith('book:'))book=null;key=k;ink=[];undo=[];redo=[];if(!k)return;const j=++loadJob;
+    ready=wq.catch(()=>{}).then(()=>getInk(k)).then(v=>{if(j!==loadJob||!v?.ink?.length)return;ink=v.ink;refresh(0);bar();if(!book)setTimeout(()=>{if(key===k)say(T(`필기 ${ink.length}획을 불러왔습니다.`,`Restored ${ink.length} strokes.`),'brief')},120)}).catch(e=>console.error(e));
   }
   addEventListener('moadoc',doc);doc();
 
@@ -215,7 +243,7 @@ function start(M){
   // ---------- 새 PDF로 저장 ----------
   const rad=(v,t,s,g='pmode')=>el('label',{className:'cline'},el('input',{type:'radio',name:g,value:v}),el('span',{},t,el('small',{textContent:s})));
   const warn=el('p',{id:'pswarn'}),smsg=el('p',{id:'psmsg',role:'status'}),go=btn(T('PDF 만들기','Make PDF'),()=>make(),{id:'psgo',className:'pick'});
-  const which=el('div',{id:'pswhich',style:'border-top:1px solid var(--line);margin-top:14px'},rad('all',T('모든 쪽','All pages'),'','ppage'),rad('ink',T('필기한 쪽만','Only pages with writing'),'','ppage')),WB=[...which.querySelectorAll('small')];
+  const which=el('div',{id:'pswhich',style:'border-top:1px solid var(--line);margin-top:14px'},rad('all',T('모든 쪽','All pages'),'','ppage'),rad('ink',T('필기한 쪽만','Only pages with writing'),'','ppage'),rad('png',T('지금 보는 쪽을 그림으로','This page as a picture'),T('PNG 그림 한 장입니다. 카카오톡으로 보낼 때 알맞습니다.','One PNG picture, easy to send in a chat.'),'ppage')),WB=[...which.querySelectorAll('small')];
   const how=el('div',{},
     rad('flat',T('쪽에 합치기 (서명·제출용)','Merge into the page (signing, submitting)'),T('다른 앱에서 필기만 골라 지우기 어렵습니다.','Other apps cannot easily pick out and delete the writing.')),
     rad('note',T('주석으로 넣기 (교정용)','Add as annotations (reviewing)'),T('주석을 다루는 다른 PDF 앱에서 옮기거나 지울 수 있습니다.','PDF apps that edit annotations can move or delete it.'))),note=el('p',{id:'psnote',style:'margin-top:12px',hidden:true,textContent:T('쪽을 그림으로 굳혀 그 위에 필기를 넣습니다. 만든 PDF에서는 글자를 검색하거나 복사할 수 없습니다. 한컴 한글이나 Word에서 보던 것과 줄이나 쪽이 다를 수 있으니, 보내기 전에 열어 확인하십시오.','Each page is turned into a picture with your writing on top. Text in the new PDF cannot be searched or copied. Lines and pages may differ from Hancom Office or Word, so open the file and check it before you send it.')});
@@ -240,10 +268,19 @@ function start(M){
     const k=key,f=window.moaMark.file;let signed=false;if(isPdf())try{signed=has(new Uint8Array(await f.arrayBuffer()),'/ByteRange')}catch(e){console.error(e)}if(k!==key)return;
     how.hidden=!isPdf();note.hidden=isPdf();if(!isPdf())can={edit:true,note:false,pick:true};
     const R=Object.fromEntries([...sd.querySelectorAll('input')].map(x=>[x.value,x]));R.flat.disabled=!can.edit;R.note.disabled=!can.note;(can.edit?R.flat:R.note).checked=true;R.all.checked=true;
-    const nk=new Set(ink.map(s=>s.n)).size,N=M.P.length;WB[0].textContent=T(`${N}쪽`,`${N} pages`);WB[1].textContent=T(`${nk}쪽. 빨리 만들어지고 파일이 작습니다.`,`${nk} ${nk>1?'pages':'page'}. Faster, and the file is smaller.`);which.hidden=nk>=N;R.ink.disabled=isPdf()&&!can.pick;
+    const nk=new Set(ink.map(s=>s.n)).size,N=M.P.length;WB[0].textContent=T(`${N}쪽`,`${N} pages`);WB[1].textContent=T(`${nk}쪽. 빨리 만들어지고 파일이 작습니다.`,`${nk} ${nk>1?'pages':'page'}. Faster, and the file is smaller.`);R.png.closest('label').hidden=!book;R.ink.closest('label').hidden=nk>=N;which.hidden=!book&&nk>=N;sd.querySelector('h2').textContent=book?T('필기 저장','Save writing'):T('필기를 넣은 PDF','PDF with your writing');sd.querySelector('h2+p').textContent=book?T('필기는 앱에 그대로 두고 새 파일을 만듭니다.','Your writing stays in the app. A new file is made.'):T('원본은 그대로 두고 새 파일을 만듭니다.','Your original stays as it is. A new file is made.');go.textContent=book?T('만들기','Make'):T('PDF 만들기','Make PDF');if(book)how.hidden=true;R.ink.disabled=isPdf()&&!can.pick;
     warn.textContent=(signed?T('전자서명된 PDF입니다. 필기를 넣은 새 파일에서는 기존 전자서명이 유효하지 않다고 나올 수 있습니다. ','This PDF is digitally signed. The new file may show the existing signature as invalid. '):'')+(!can.edit?T('만든 사람이 내용 수정을 막아 두어 주석으로만 넣을 수 있습니다.','The author blocked content changes, so only annotations are possible.'):'');warn.hidden=!warn.textContent;smsg.textContent='';go.disabled=false;sd.showModal();
   }
+  async function makeBook(){
+    go.disabled=true;smsg.textContent=T('만드는 중…','Working…');const b={...book},k=key,L=ink.slice(),w=sd.querySelector('[name=ppage]:checked').value;
+    try{
+      if(w==='png'){const n=M.here(),o=await bookPng(b,n,L);if(k!==key||!sd.open)return;sd.close();return void await window.moaMark.offer({blob:o,ext:'png'},b.name+(b.pages>1?`_${n}`:''),T(`${n}쪽을 그림으로 만들었습니다. 필기는 앱에 그대로 있습니다.`,`Page ${n} as a picture. Your writing stays in the app.`))}
+      const N=w==='ink'?[...new Set(L.map(s=>s.n))].sort((a,c)=>a-c):Array.from({length:b.pages},(_,i)=>i+1),o=bookPdf(b,b.name,N,L);await check(new Uint8Array(await o.arrayBuffer()),N.length,L.map(s=>({...s,n:N.indexOf(s.n)+1})));
+      if(k!==key||!sd.open)return;sd.close();await window.moaMark.offer({blob:o,ext:'pdf'},b.name,T(`${N.length}쪽, 필기 ${L.length}획이 보이는 것을 확인했습니다. 필기는 앱에 그대로 있습니다.`,`${N.length} page${N.length>1?'s':''}. Checked that all ${L.length} strokes show. Your writing stays in the app.`));
+    }catch(e){console.error(e);smsg.textContent=T('파일을 만들지 못했습니다. 필기는 앱에 그대로 남아 있습니다.','Could not make the file. Your writing is still in the app.')}finally{go.disabled=false}
+  }
   async function make(){
+    if(book)return makeBook();
     go.disabled=true;smsg.textContent=T('만드는 중…','Working…');pressed=false;const stay=moaStay.begin();const k=key,D=M.D,flat=sd.querySelector('[name=pmode]:checked').value==='flat',only=!which.hidden&&sd.querySelector('[name=ppage]:checked').value==='ink',n=ink.length;
     try{let u;if(isPdf()){const raw=new Uint8Array(await window.moaMark.file.arrayBuffer()),L=ink.slice();u=await bake(D,L,flat,raw);await check(u,D.pdf.numPages,L);if(only)u=await pick(u,L)}
       else{const o=await press(D,ink.slice(),only,(i,n)=>{smsg.textContent=T(`만드는 중… ${i}/${n}쪽${n>20?'. 다른 앱으로 옮겨 멈추더라도 다음에 이어서 만듭니다.':''}`,`Working… page ${i} of ${n}${n>20?'. If this stops while you use another app, you can continue later.':''}`);return k===key&&sd.open});if(!o)return;u=o.u;smsg.textContent=T('만든 파일을 확인하는 중…','Checking the new file…');await check(new Uint8Array(await o.test.arrayBuffer()),o.pages,o.list);pressed=true}
@@ -388,20 +425,54 @@ function start(M){
     return new Blob(B,{type:'application/pdf'});
   }
 
+  // ---------- 필기장 ----------
+  let turning=false;
+  // 종이를 PDF로 만들어 연다. 쪽을 더하면 한 쪽 많은 PDF로 바꾸어 연다. 필기와 되돌리기는 그대로 이어진다
+  async function showBook(b,n){
+    if(turning)return;turning=true;
+    try{book=b;const f=new File([bookPdf(b,tag(b),Array.from({length:b.pages},(_,i)=>i+1),[])],b.name.replace(/[\\/:*?"<>|]/g,' ')+'.pdf',{type:'application/pdf'});f.from=b.name;
+      await window.openFiles([f]);if(keyOf()!=='book:'+b.id)throw Error('book');await ready;(seenKeys[b.id]??=new Set).add(M.D.key);if(M.mode!=='page')await M.setMode('page');if(!on)await enter();M.toPage(Math.min(n||ink.at(-1)?.n||1,b.pages));bar()}
+    catch(e){console.error(e);say(T('필기장을 열지 못했습니다. 다시 눌러 보십시오.','Could not open the notebook. Please try again.'))}finally{turning=false}
+  }
+  // 쪽을 더할 때마다 지문이 달라진다. 읽던 곳의 기록(200개까지)이 필기장으로 차지 않게 닫은 뒤 지운다
+  const seenKeys={};function tidy(){const K=Object.values(seenKeys).flatMap(s=>[...s]);if(!K.length)return;try{const o=JSON.parse(localStorage.getItem('pos')||'{}');for(const k of K)delete o[k];localStorage.setItem('pos',JSON.stringify(o))}catch(e){console.error(e)}for(const k in seenKeys)delete seenKeys[k]}
+  function addPage(){if(!book||turning||act)return;if(book.pages>=200)return say(T('한 필기장은 200쪽까지입니다. 새 필기장을 만드십시오.','A notebook holds 200 pages. Please start a new one.'));book.pages++;store();showBook(book,book.pages)}
+  const PO=(()=>{try{return JSON.parse(localStorage.getItem('penpaper')||'{}')}catch{return{}}})();
+  const pr=(g,L,v)=>el('div',{className:'two nkr',role:'radiogroup'},...L.map(([k,t])=>{const i=el('input',{type:'radio',name:g,value:k});i.checked=k===v;return el('label',{},i,t)}));
+  const nd=el('dialog',{id:'newdlg'},el('h2',{textContent:T('새로 쓰기','Start something new')}),btn(T('글','Text'),()=>{nd.close();plainNote=true;$('newnote').click()},{id:'ntext'}),el('h3',{textContent:T('필기·스케치','Handwriting and sketches')}),
+    pr('npaper',PAPERS,PAPERS.some(p=>p[0]===PO.paper)?PO.paper:'line'),pr('nwide',[['0',T('세로','Portrait')],['1',T('가로','Landscape')]],PO.wide?'1':'0'),
+    btn(T('필기장 열기','Open a notebook'),()=>{const g=n=>nd.querySelector(`[name=${n}]:checked`).value,paper=g('npaper'),wide=g('nwide')==='1',d=new Date;try{localStorage.setItem('penpaper',JSON.stringify({paper,wide}))}catch{}nd.close();
+      showBook({id:id(),name:T('필기 ','Notes ')+d.toLocaleString(en?'en-US':'ko-KR',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).replace(/:/g,'.'),paper,wide,pages:1},1)},{id:'nbook',className:'pick'}),btn(T('닫기','Close'),()=>nd.close(),{id:'nx'}));document.body.append(nd);
+  document.head.append(el('style',{textContent:`#newdlg h3{font-size:15px;color:var(--sub);margin:18px 0 0}.nkr label{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;margin-top:8px;border:1px solid var(--line);border-radius:var(--r);font-size:15px;cursor:pointer}.nkr label:has(:checked){border-color:var(--sky);color:var(--sky);font-weight:600}
+#kbox{width:100%;text-align:left}#kbox .dgo{display:flex!important;gap:12px;align-items:center}#kbox .dgo svg{flex:none;width:34px;height:48px;background:#fff;border-radius:3px}#kbox .dgo svg path{fill:none;stroke-linecap:round}#kbox .dgo div{min-width:0}#kbox .dx{padding:0 10px}
+#bkname{display:block;box-sizing:border-box;width:100%;min-height:48px;margin-top:12px;padding:0 12px;font:inherit;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink)}`}));
+  let plainNote=false;$('newnote').textContent=T('새 글·필기 쓰기','New text or handwriting');
+  addEventListener('click',e=>{if(!e.target.closest?.('#newnote'))return;if(plainNote){plainNote=false;return}stop(e);nd.showModal()},O);
+  const ni=el('input',{id:'bkname',type:'text',maxLength:80,ariaLabel:T('이름','Name'),autocomplete:'off'}),nmk=async()=>{const t=ni.value.trim(),k=rd.dataset.k;if(!t)return;rd.close();try{await wq.catch(()=>{});const v=await getInk(k);if(v)await putInk(k,{...v,name:t})}catch(e){console.error(e);say(T('이름을 바꾸지 못했습니다.','Could not rename it.'))}showBooks()},rd=el('dialog',{id:'bkdlg'},el('h2',{textContent:T('필기장 이름','Notebook name')}),ni,btn(T('바꾸기','Rename'),nmk,{id:'bkok',className:'pick'}),btn(T('닫기','Close'),()=>rd.close()));document.body.append(rd);ni.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();nmk()}});
+  const kl=el('ul',{id:'klist'}),kb=el('section',{id:'kbox',hidden:true},el('h2',{textContent:T('쓰던 필기','Handwriting')}),kl);$('nbox').after(kb);
+  async function showBooks(){
+    await wq.catch(()=>{});const B=(await allInk('book:').catch(e=>(console.error(e),[]))).filter(([,v])=>v.book).sort((a,b)=>b[1].t-a[1].t);kb.hidden=!B.length;
+    kl.replaceChildren(...B.map(([k,v])=>{const b={id:k.slice(5),name:v.name||T('필기','Notes'),...v.book},[w,h]=size(b),g=sv('svg',{viewBox:`0 0 ${w} ${h}`,'aria-hidden':'true'}),n1=Math.min(...v.ink.map(s=>s.n));g.append(...v.ink.filter(s=>s.n===n1).slice(0,300).map(s=>sv('path',{d:path(s.p),stroke:s.c,'stroke-width':Math.max(3,s.w)})));
+      const o=btn('',()=>showBook(b),{className:'dgo'});o.append(g,el('div',{},el('span',{textContent:b.name}),el('small',{textContent:T(`${b.pages}쪽 · `,`${b.pages} page${b.pages>1?'s':''} · `)+new Date(v.t).toLocaleDateString(en?'en-US':'ko-KR',{month:'long',day:'numeric'})})));
+      const r=btn(T('이름','Name'),()=>{rd.dataset.k=k;ni.value=b.name;rd.showModal();ni.select()},{className:'dx',ariaLabel:b.name+T(' 이름 바꾸기',' rename')}),x=btn(T('지우기','Delete'),()=>{if(x.dataset.sure)return putInk(k,null).then(showBooks).catch(e=>console.error(e));x.dataset.sure=1;x.textContent=T('정말 지우기','Really delete');setTimeout(()=>{delete x.dataset.sure;x.textContent=T('지우기','Delete')},4000)},{className:'dx',ariaLabel:b.name+T(' 지우기',' delete')});return el('li',{},o,r,x)}));
+  }
+  addEventListener('moadoc',()=>setTimeout(()=>{if(!M.D){tidy();showBooks()}}));setTimeout(showBooks);
+
   // ---------- 자료 옮기기(app.js)가 쓴다 ----------
-  const allInk=()=>new Promise((ok,no)=>{const o=indexedDB.open('moapen',1);o.onupgradeneeded=()=>o.result.createObjectStore('ink');o.onerror=()=>no(o.error);o.onsuccess=()=>{const R=[],t=o.result.transaction('ink'),c=t.objectStore('ink').openCursor();c.onsuccess=()=>{const x=c.result;if(!x)return;if(x.value?.ink?.length)R.push([x.key,x.value]);x.continue()};t.oncomplete=()=>{o.result.close();ok(R)};t.onabort=()=>{o.result.close();no(t.error)}}});
+  const allInk=(pre='')=>new Promise((ok,no)=>{const o=indexedDB.open('moapen',1);o.onupgradeneeded=()=>o.result.createObjectStore('ink');o.onerror=()=>no(o.error);o.onsuccess=()=>{const R=[],t=o.result.transaction('ink'),c=t.objectStore('ink').openCursor();c.onsuccess=()=>{const x=c.result;if(!x)return;if(x.value?.ink?.length&&String(x.key).startsWith(pre))R.push([x.key,x.value]);x.continue()};t.oncomplete=()=>{o.result.close();ok(R)};t.onabort=()=>{o.result.close();no(t.error)}}});
   M.count=async()=>{await wq.catch(()=>{});return(await allInk()).length};
+  M.both=async()=>{await wq.catch(()=>{});const L=await allInk(),k=L.filter(x=>x[1].book).length;return[L.length-k,k]};
   M.dump=async()=>{await wq.catch(()=>{});return Object.fromEntries(await allInk())};
   // 같은 문서에 이미 필기가 있으면 지우지 않고 없는 획만 더한다
   M.load=async O=>{
-    const sig=s=>s.n+s.c+s.w+s.p.join(),num=x=>Number.isFinite(x);let n=0,same=0;if(!O||typeof O!=='object'||Array.isArray(O))return{n,same};await wq.catch(()=>{});
+    const sig=s=>s.n+s.c+s.w+s.p.join(),num=x=>Number.isFinite(x);let n=0,same=0,books=0;if(!O||typeof O!=='object'||Array.isArray(O))return{n,same};await wq.catch(()=>{});
     for(const[k,v]of Object.entries(O)){
-      if(!k||k.length>300||!Array.isArray(v?.ink))continue;const a=(await getInk(k))?.ink||[],S=new Set(a.map(sig)),I=new Set(a.map(s=>s.i)),b=[];
-      for(const s of v.ink){if(!s||!Number.isInteger(s.n)||s.n<1||!COLORS.some(c=>c[0]===s.c)||!num(s.w)||s.w<=0||s.w>50||!Array.isArray(s.p)||s.p.length<2||s.p.length%2||!s.p.every(num))continue;
+      if(!k||k.length>300||!Array.isArray(v?.ink))continue;const isB=k.startsWith('book:');if(isB&&(!/^book:\w{1,60}$/.test(k)||!PAPERS.some(p=>p[0]===v.book?.paper)))continue;const old=await getInk(k),a=old?.ink||[],S=new Set(a.map(sig)),I=new Set(a.map(s=>s.i)),b=[];
+      for(const s of v.ink){if(!s||!Number.isInteger(s.n)||s.n<1||isB&&s.n>200||!COLORS.some(c=>c[0]===s.c)||!num(s.w)||s.w<=0||s.w>50||!Array.isArray(s.p)||s.p.length<2||s.p.length%2||!s.p.every(num))continue;
         const x={i:typeof s.i==='string'&&s.i.length<60&&!I.has(s.i)&&/^\w+$/.test(s.i)?s.i:id(),n:s.n,c:s.c,w:s.w,p:s.p};if(typeof s.g==='string'&&/^\w{1,60}$/.test(s.g))x.g=s.g;if(S.has(sig(x)))continue;S.add(sig(x));I.add(x.i);b.push(x)}
-      if(!b.length){same++;continue}const w={v:1,t:num(v.t)?v.t:Date.now(),name:typeof v.name==='string'?v.name.slice(0,400):'',ink:[...a,...b]};await putInk(k,w);n++;
+      if(!b.length){same++;continue}const w={v:1,t:num(v.t)?v.t:Date.now(),name:typeof v.name==='string'?v.name.slice(0,400):'',ink:[...a,...b]};if(isB){w.name=old?.name||w.name;const B=old?.book||v.book;w.book={paper:B.paper,wide:!!B.wide,pages:Math.min(200,Math.max(1,old?.book?.pages||1,Number.isInteger(v.book.pages)?v.book.pages:1,...w.ink.map(s=>s.n)))}}await putInk(k,w);n++;if(isB)books++;
       if(k===key){ink=w.ink;undo=[];redo=[];refresh(0);bar()}
-    }return{n,same}};
+    }showBooks();return{n,same,...(books?{books}:{})}};
 
   // ---------- 원본을 저장하는 단추와 헷갈리지 않게 한다 ----------
   // "파일로 저장"(dsave)은 필기가 없는 원본을 저장한다. 필기가 있으면 먼저 필기를 넣을지 묻는다
@@ -411,7 +482,7 @@ function start(M){
 
   // ---------- 안내 ----------
   // 판 번호 줄은 DOMContentLoaded에 생긴다. 이 파일이 먼저 돌 수 있어 기다렸다가 바꾼다
-  const name=()=>{const v=$('verline'),b=v?.querySelector('b')?.textContent.replace(/^(시험판|Beta) /,'')||'',t=T('필기·서명 시험판 5','Writing test 5');if(v)v.textContent=t+T(' · 바탕이 된 판 ',' · based on ')+b;if($('stage'))$('stage').textContent=t};
+  const name=()=>{const v=$('verline'),b=v?.querySelector('b')?.textContent.replace(/^(시험판|Beta) /,'')||'',t=T('필기·서명 시험판 6','Writing test 6');if(v)v.textContent=t+T(' · 바탕이 된 판 ',' · based on ')+b;if($('stage'))$('stage').textContent=t};
   document.readyState==='complete'?name():addEventListener('load',name);
   bar();
 }

@@ -17,5 +17,6 @@ jobs:
       - run: pip install -q playwright pypdf pypdfium2 reportlab numpy pillow && playwright install --with-deps chromium
       - run: python3 build.py pen && python3 tests/pen/make.py
       - run: python3 tests/pen/pdf.py
+      - run: python3 tests/pen/book.py
       - run: python3 tests/pen/doc.py
       - run: python3 tests/pen/doc.py --진짜
