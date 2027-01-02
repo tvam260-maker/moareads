@@ -3,7 +3,7 @@
 
 @ app.js en/app.js
 - window.moaShelf={
-+ window.moaPen={get D(){return D},get P(){return P},get V(){return V},get mode(){return mode},setMode,toPage,here,lib,calm(){if(marking)setMarking(false);if(picking)setPicking(false)}};
++ window.moaPen={get D(){return D},get P(){return P},get V(){return V},get mode(){return mode},setMode,here,lib,phone,toPage,grow(){const q=P[0],p={page:q.page,vp:q.vp,w:q.w,h:q.h,n:P.length+1};P.push(p);const v={n:p.n,inner:null,page:p.page,vp:p.vp,h:p.h,k:null,w:p.w,W:p.w,x:0,f:1,box:el('div','pg'),scale:0};V.push(v);dress(v,V.length-1);pages.append(v.box);io.observe(v.box);full=null;$('of').textContent='/ '+P.length;$('pg').max=P.length;return v.box},calm(){if(marking)setMarking(false);if(picking)setPicking(false)}};
 + window.moaShelf={
 
 - [()=>marking,()=>setMarking(false)],

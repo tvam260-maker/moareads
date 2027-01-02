@@ -49,10 +49,21 @@ function bookPdf(b,title,pages,list){
   return new Blob(B,{type:'application/pdf'});
 }
 // 한 쪽을 그림으로. k: 배율
-async function bookPng(b,n,list,k=4){
-  const[w,h]=size(b),c=document.createElement('canvas');c.width=w*k;c.height=h*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(k,k);x.strokeStyle=INKC;x.lineWidth=.5;x.beginPath();for(const[a,d,e,f]of rules0(b)){x.moveTo(a,d);x.lineTo(e,f)}x.stroke();
+async function bookPng(b,n,list,k=3){
+  const[w,h]=size(b),c=document.createElement('canvas');c.width=w*k;c.height=h*k;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(k,k);x.strokeStyle=INKC;x.lineWidth=.5;x.beginPath();for(const[a,d,e,f]of rules0(b)){x.moveTo(a,d);x.lineTo(e,f)}x.stroke();
   x.lineCap=x.lineJoin='round';for(const s of list)if(s.n===n){x.strokeStyle=s.c;x.lineWidth=s.w;x.stroke(new Path2D(path(s.p)))}
-  const o=await new Promise(r=>c.toBlob(r,'image/png'));c.width=0;if(!o)throw Error('png');return o;
+  let o=null;try{o=await slim(x.getImageData(0,0,c.width,c.height))}catch(e){console.error(e)}
+  o||=await new Promise(r=>c.toBlob(r,'image/png'));c.width=0;if(!o)throw Error('png');return o;
+}
+// 필기에는 색이 몇 가지뿐이다. 256색의 색 번호로 적은 PNG를 만든다. 파일이 훨씬 작아 만들고 내려받는 시간이 준다. 넘치는 색은 선의 가장자리에서 섞인 것이라 가장 가까운 색으로 맞춘다
+const CRC=(()=>{const T=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^c>>>1:c>>>1;T[n]=c}return u=>{let c=~0;for(const x of u)c=T[(c^x)&255]^c>>>8;return~c>>>0}})();
+async function slim({data:d,width:W,height:H}){
+  if(!window.CompressionStream)return null;const at=new Int16Array(4096).fill(-1),pal=[],put=(r,g,b)=>{const q=(r>>4)<<8|(g>>4)<<4|b>>4;if(at[q]<0){at[q]=pal.length;pal.push([r,g,b])}};
+  put(255,255,255);for(const c of COLORS)put(...c[2]);put(...INKC.match(/\w\w/g).map(x=>parseInt(x,16)));
+  const px=new Uint8Array((W+1)*H);let o=0;for(let y=0,i=0;y<H;y++){o++;for(let z=0;z<W;z++,i+=4){const q=(d[i]>>4)<<8|(d[i+1]>>4)<<4|d[i+2]>>4;if(at[q]<0){if(pal.length<256)put(d[i],d[i+1],d[i+2]);else{let n=0,m=1e9;pal.forEach((c,k)=>{const v=(c[0]-d[i])**2+(c[1]-d[i+1])**2+(c[2]-d[i+2])**2;if(v<m){m=v;n=k}});at[q]=n}}px[o++]=at[q]}}
+  const z=new Uint8Array(await new Response(new Blob([px]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const part=(n,b)=>{const u=new Uint8Array(12+b.length),v=new DataView(u.buffer);v.setUint32(0,b.length);for(let i=0;i<4;i++)u[4+i]=n.charCodeAt(i);u.set(b,8);v.setUint32(8+b.length,CRC(u.subarray(4,8+b.length)));return u},h=new Uint8Array(13),v=new DataView(h.buffer);v.setUint32(0,W);v.setUint32(4,H);h[8]=8;h[9]=3;
+  return new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),part('IHDR',h),part('PLTE',new Uint8Array(pal.flat())),part('IDAT',z),part('IEND',new Uint8Array(0))],{type:'image/png'});
 }
 
 function start(M){
@@ -198,6 +209,7 @@ function start(M){
     can={edit:!p||p.includes(PERM.edit),note:!p||p.includes(PERM.note),pick:!p};
     if(!can.edit&&!can.note)return say(T('만든 사람이 편집을 막아 둔 PDF라 필기를 넣을 수 없습니다.','The author of this PDF has blocked changes, so you cannot write on it.'));
     if(M.mode==='read')await M.setMode('page');M.calm();if(k!==key)return;
+    M.phone().catch(()=>{}); // 저장할 길을 미리 알아 둔다. 처음 저장할 때 기다리지 않게 한다
     on=true;tool='pen';open.setAttribute('aria-pressed','true');document.body.classList.add('penning');box.hidden=false;getSelection()?.removeAllRanges();bar();refresh();
   }
   let can={edit:true,note:true};
@@ -436,7 +448,11 @@ function start(M){
   }
   // 쪽을 더할 때마다 지문이 달라진다. 읽던 곳의 기록(200개까지)이 필기장으로 차지 않게 닫은 뒤 지운다
   const seenKeys={};function tidy(){const K=Object.values(seenKeys).flatMap(s=>[...s]);if(!K.length)return;try{const o=JSON.parse(localStorage.getItem('pos')||'{}');for(const k of K)delete o[k];localStorage.setItem('pos',JSON.stringify(o))}catch(e){console.error(e)}for(const k in seenKeys)delete seenKeys[k]}
-  function addPage(){if(!book||turning||act)return;if(book.pages>=200)return say(T('한 필기장은 200쪽까지입니다. 새 필기장을 만드십시오.','A notebook holds 200 pages. Please start a new one.'));book.pages++;store();showBook(book,book.pages)}
+  // 종이는 모두 같으므로 다시 열지 않고, 첫 쪽의 종이를 하나 더 붙인 뒤 부드럽게 내려간다. 통째로 다시 열면 화면이 흔들린다
+  function addPage(){if(!book||turning||act)return;if(book.pages>=200)return say(T('한 필기장은 200쪽까지입니다. 새 필기장을 만드십시오.','A notebook holds 200 pages. Please start a new one.'));book.pages++;const b=M.grow();store();bar();slide(b)}
+  function slide(b){
+    cancelAnimationFrame(fling);pan=null;const a=main.scrollTop,to=Math.min(main.scrollHeight-main.clientHeight,a+b.getBoundingClientRect().top-main.getBoundingClientRect().top-8),t0=performance.now(),ms=matchMedia('(prefers-reduced-motion:reduce)').matches?0:Math.min(600,280+Math.abs(to-a)*.25);if(!ms){main.scrollTop=to;return}
+    const f=t=>{const x=Math.max(0,Math.min(1,(t-t0)/ms)),e=x<.5?4*x*x*x:1-(2-2*x)**3/2;main.scrollTop=a+(to-a)*e;if(x<1)fling=requestAnimationFrame(f)};fling=requestAnimationFrame(f)}
   const PO=(()=>{try{return JSON.parse(localStorage.getItem('penpaper')||'{}')}catch{return{}}})();
   const pr=(g,L,v)=>el('div',{className:'two nkr',role:'radiogroup'},...L.map(([k,t])=>{const i=el('input',{type:'radio',name:g,value:k});i.checked=k===v;return el('label',{},i,t)}));
   const nd=el('dialog',{id:'newdlg'},el('h2',{textContent:T('새로 쓰기','Start something new')}),btn(T('글','Text'),()=>{nd.close();plainNote=true;$('newnote').click()},{id:'ntext'}),el('h3',{textContent:T('필기·스케치','Handwriting and sketches')}),
@@ -482,7 +498,7 @@ function start(M){
 
   // ---------- 안내 ----------
   // 판 번호 줄은 DOMContentLoaded에 생긴다. 이 파일이 먼저 돌 수 있어 기다렸다가 바꾼다
-  const name=()=>{const v=$('verline'),b=v?.querySelector('b')?.textContent.replace(/^(시험판|Beta) /,'')||'',t=T('필기·서명 시험판 6','Writing test 6');if(v)v.textContent=t+T(' · 바탕이 된 판 ',' · based on ')+b;if($('stage'))$('stage').textContent=t};
+  const name=()=>{const v=$('verline'),b=v?.querySelector('b')?.textContent.replace(/^(시험판|Beta) /,'')||'',t=T('필기·서명 시험판 7','Writing test 7');if(v)v.textContent=t+T(' · 바탕이 된 판 ',' · based on ')+b;if($('stage'))$('stage').textContent=t};
   document.readyState==='complete'?name():addEventListener('load',name);
   bar();
 }
