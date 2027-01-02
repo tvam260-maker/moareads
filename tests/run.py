@@ -1127,6 +1127,31 @@ async def 사용법이_그림_설명서를_연다(a):
     else:raise AssertionError('그림을 보관하지 않았다')
     await p.context.set_offline(True);await p.reload();eq(await p.title(),'모아리즈 그림 설명서');eq(await p.evaluate("async l=>{for(const u of l)if(!(await fetch(u)).ok)return u;return''}",N),'','인터넷 없이')
 @test
+async def 영상처럼_보기(a):
+    if ED:return'건너뜀: 공개판에만 있다'
+    G=U+'guide.html';at="document.getElementById('wd').dataset.i";B='#wd >> button:text-is("%s")';end="document.querySelector('#wc h2')?.textContent==='여기까지입니다'";FAR="{name:'인터넷',lang:'ko-KR',localService:false,voiceURI:'f'}"
+    async def go(v,**k):p=await a.new(init=[v],**k);await p.goto(G);return p
+    # 모든 줄을 차례로 읽고 자막이 말과 같다
+    p=await go(voice(20));await p.evaluate("()=>{const f=speechSynthesis.speak;window.CAP=[];speechSynthesis.speak=u=>{if(u.volume)CAP.push([u.text,document.getElementById('wt').textContent]);f.call(speechSynthesis,u)};const t=setTimeout;window.setTimeout=(g,m,...x)=>t(g,m>200&&m<1000?m/20:m,...x)}")
+    await p.click('.vw.big');await p.wait_for_function(end,timeout=90000);r=await p.evaluate("[CAP.length,WATCH.reduce((n,c)=>n+1+c.shots.reduce((m,s)=>m+s.steps.length,0),0),CAP.filter(x=>x[1]&&x[1]!==x[0]).length]");eq(r[0],r[1],'읽은 줄');eq(r[2],0,'자막');eq(p.context.err,[])
+    # 느린 음성이면 기다린다. 멈춤, 다음, 장 고르기, 뒤로 가기
+    p=await go(voice(60000));await p.click('.vw.big');await p.wait_for_timeout(9000);eq(await p.evaluate(at),'0','말이 끝나기 전에 넘어갔다');await p.click(B%'멈춤');eq(await p.evaluate('speechSynthesis.speaking'),False);await p.click(B%'다음');eq(await p.evaluate(at),'1');eq(await p.inner_text('#wk .pl'),'재생')
+    await p.click(B%'장 고르기');eq(await p.locator('#wc .ls button').count(),17);await p.click('#wc .ls >> text=텍스트 찍기');eq(await p.inner_text('#wh b'),'텍스트 찍기');await p.go_back();eq([await p.is_visible('#wd'),p.url.split('/')[-1]],[False,'guide.html'],'뒤로 가기');eq(await p.evaluate('speechSynthesis.speaking'),False)
+    await p.click('#mark .vw');eq(await p.inner_text('#wh b'),'주목 표시와 메모');await p.click(B%'닫기');await p.wait_for_timeout(200);eq([await p.is_visible('#wd'),p.url.split('/')[-1]],[False,'guide.html'],'닫기')
+    # 인터넷 음성은 허락한 뒤에만 쓴다
+    p=await go(voice(60000,FAR));await p.click('.vw.big');await p.wait_for_selector('#wm button');eq(await p.evaluate('SAID'),[],'묻지 않고 인터넷 음성을 불렀다');await p.click('#wm button');await p.wait_for_function('SAID.length');eq(await p.evaluate('SAID[0][0]'),'f')
+    p=await go(voice(60000,FAR.replace(",voiceURI:'f'",'')));await p.click('.vw.big');await p.wait_for_selector('#wm button');eq(await p.evaluate('SAID'),[],'이름 없는 음성을 고른 것으로 알았다')
+    # 음성이 없거나 앱 속 화면이면 자막으로 간다
+    for v,k,w in((voice(50,EN),{},'자막으로'),(voice(50),{'user_agent':'Mozilla/5.0 (Linux; Android 15; SM-S928N; wv) AppleWebKit/537.36 Version/4.0 Chrome/140.0 Mobile Safari/537.36'},'크롬에서')):
+        p=await go(v,**k);await p.click('.vw.big');await p.wait_for_selector('#wm:not([hidden])');assert w in await p.inner_text('#wm');eq(await p.evaluate('SAID'),[]);await p.wait_for_function(at+"!=='0'",timeout=15000);eq(p.context.err,[])
+    # 그림이 모두 있고, 강조한 곳이 그림과 화면을 벗어나지 않는다
+    for w,h in((360,640),(1100,700)):
+        p=await go(voice(60000),w=w,h=h);await p.add_style_tag(content='#wd *{transition:none!important}');await p.click('.vw.big');await p.click(B%'멈춤')
+        eq(await p.evaluate('''async()=>{const bad=[],W=document.getElementById('wd'),nx=[...W.querySelectorAll('#wk>button')].find(b=>b.textContent==='다음');for(const s of WATCH.flatMap(c=>c.shots)){const i=new Image;i.src=s.img;try{await i.decode();if(Math.abs(i.naturalWidth/i.naturalHeight-s.w/s.h)>.005)bad.push('비율 '+s.img)}catch{bad.push(s.img)}for(const x of s.steps)if(x.box&&(x.box[0]<0||x.box[1]<0||x.box[0]+x.box[2]>s.w||x.box[1]+x.box[3]>s.h))bad.push('자리 '+s.img)}
+          for(;;){const r=W.querySelector('.wi.on .wr.on'),s=document.getElementById('ws').getBoundingClientRect();if(r){const a=r.getBoundingClientRect();if(a.left<s.left-1||a.right>s.right+1||a.top<s.top-1||a.bottom>s.bottom+1)bad.push('화면 밖 '+W.dataset.i)}const c=document.getElementById('wt');if(c.scrollWidth>c.clientWidth+1)bad.push('자막 '+W.dataset.i);const n=W.dataset.i;nx.click();if(W.dataset.i===n)return bad}}'''),[],f'{w}x{h}')
+    # 인터넷 없이도 된다
+    p=await a.new(sw='allow',init=[voice(60000)]);await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.goto(G);await p.context.set_offline(True);await p.reload();await p.click('.vw.big');await p.wait_for_function('SAID.length')
+@test
 async def 압축하지_않은_묶음을_PDF로_보지_않는다(a):
     # 압축하지 않고 묶으면 첫 파일의 "%PDF-"가 앞쪽에 그대로 보인다
     I=[('보고서.pdf',(F/'long.pdf').read_bytes()),('기록.md',MD.encode())]

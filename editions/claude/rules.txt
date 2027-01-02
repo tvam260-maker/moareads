@@ -4,7 +4,7 @@
 ! sw.js pwa.js en/pwa.js upd.js rec.js rec.html manifest.webmanifest manifest-en.webmanifest .nojekyll
 
 # 그림 설명서는 공개판의 화면을 찍은 것이다
-! guide.html lib/guide/*
+! guide.html lib/guide/* watch.js watch-data.js
 
 # 개인정보처리방침은 moareads.com의 것이다
 ! privacy.html
@@ -122,7 +122,7 @@
 
 # 그림 설명서가 없는 판이다
 @ README.md
-- - **사용법**: 첫 화면에서 누르면 그림 설명서가 열립니다. 실제 화면을 보며 따라 할 수 있습니다. 그 위쪽의 **글 설명서**를 누르면 이 설명서가 나옵니다.
+- - **사용법**: 첫 화면에서 누르면 그림 설명서가 열립니다. 실제 화면을 보며 따라 할 수 있습니다. **영상처럼 보기**를 누르면 읽지 않아도 말과 자막으로 설명이 이어집니다. 그 위쪽의 **글 설명서**를 누르면 이 설명서가 나옵니다.
 + - **사용법**: 첫 화면에서 이 설명서를 엽니다.
 
 # 클로드에서 여는 판이 접속하는 곳은 설치형과 다르다. GitHub와 받아쓰기 모델(Hugging Face)은 쓰지 않는다
