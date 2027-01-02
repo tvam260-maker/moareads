@@ -220,6 +220,21 @@ function start(M){
     rad('note',T('주석으로 넣기 (교정용)','Add as annotations (reviewing)'),T('주석을 다루는 다른 PDF 앱에서 옮기거나 지울 수 있습니다.','PDF apps that edit annotations can move or delete it.'))),note=el('p',{id:'psnote',style:'margin-top:12px',hidden:true,textContent:T('쪽을 그림으로 굳혀 그 위에 필기를 넣습니다. 만든 PDF에서는 글자를 검색하거나 복사할 수 없습니다. 한컴 한글이나 Word에서 보던 것과 줄이나 쪽이 다를 수 있으니, 보내기 전에 열어 확인하십시오.','Each page is turned into a picture with your writing on top. Text in the new PDF cannot be searched or copied. Lines and pages may differ from Hancom Office or Word, so open the file and check it before you send it.')});
   const sd=el('dialog',{id:'pensave'},el('h2',{textContent:T('필기를 넣은 PDF','PDF with your writing')}),el('p',{textContent:T('원본은 그대로 두고 새 파일을 만듭니다.','Your original stays as it is. A new file is made.')}),how,note,warn,go,smsg,btn(T('닫기','Close'),()=>sd.close(),{id:'psx'}));document.body.append(sd);
   const has=(b,t)=>{const k=[...t].map(c=>c.charCodeAt(0));let i=-1;while((i=b.indexOf(k[0],i+1))>=0){let j=1;while(j<k.length&&b[i+j]===k[j])j++;if(j===k.length)return true}return false};
+  // 파일로 저장하면 중간 결과를 지운다
+  let pressed=false;addEventListener('moasaved',()=>{if(pressed){pressed=false;pclear().then(showJob).catch(e=>console.error(e))}});
+  // 첫 화면: 만들다 만 PDF
+  const jt=el('p',{style:'margin:0 0 8px'}),jg=btn(T('이어서 만들기','Continue'),()=>goOn(),{id:'jobgo',className:'pick'}),jx=btn(T('버리기','Discard'),()=>pclear().then(showJob).catch(e=>console.error(e)),{id:'jobno'}),jb=el('section',{id:'jobbox',hidden:true},el('h2',{textContent:T('만들던 PDF','Unfinished PDF')}),jt,el('div',{className:'two',style:'justify-content:center'},jg,jx));$('nbox').before(jb);
+  async function showJob(){const o=await pget('job').catch(()=>null);jb.hidden=!o?.file;if(o?.file)jt.textContent=o.done<o.total?T(`${o.name} · ${o.total}쪽 가운데 ${o.done}쪽까지 만들었습니다.`,`${o.name} · ${o.done} of ${o.total} pages done.`):T(`${o.name} · 쪽을 모두 만들었습니다. 파일로 저장하면 끝납니다.`,`${o.name} · All pages are done. Save the file to finish.`)}
+  async function goOn(){
+    const o=await pget('job').catch(()=>null);if(!o?.file)return showJob();jg.disabled=true;
+    try{await window.openFiles([new File([o.file],o.name,{type:o.file.type,lastModified:o.m||Date.now()})]);
+      for(let i=0;i<100&&!(key&&key.split('#')[0]===o.key.split('#')[0]);i++)await new Promise(r=>setTimeout(r,50));
+      if(o.key.endsWith('#chg')&&key!==o.key){$('chg').click();for(let i=0;i<100&&key!==o.key;i++)await new Promise(r=>setTimeout(r,50))}
+      if(key!==o.key)throw Error('job');await ready;if(!ink.length)return say(T('이 문서의 필기가 없어 이어서 만들 수 없습니다.','There is no writing on this document, so it cannot be continued.'));
+      await enter();await askSave();make();
+    }catch(e){console.error(e);say(T('이어서 만들지 못했습니다. 문서를 다시 열고 "필기"에서 저장하십시오.','Could not continue. Open the document again and save from Write.'))}finally{jg.disabled=false}
+  }
+  addEventListener('moadoc',()=>setTimeout(()=>{if(!M.D)showJob()}));setTimeout(showJob);
   async function askSave(){
     const k=key,f=window.moaMark.file;let signed=false;if(isPdf())try{signed=has(new Uint8Array(await f.arrayBuffer()),'/ByteRange')}catch(e){console.error(e)}if(k!==key)return;
     how.hidden=!isPdf();note.hidden=isPdf();if(!isPdf())can={edit:true,note:false};
@@ -227,13 +242,13 @@ function start(M){
     warn.textContent=(signed?T('전자서명된 PDF입니다. 필기를 넣은 새 파일에서는 기존 전자서명이 유효하지 않다고 나올 수 있습니다. ','This PDF is digitally signed. The new file may show the existing signature as invalid. '):'')+(!can.edit?T('만든 사람이 내용 수정을 막아 두어 주석으로만 넣을 수 있습니다.','The author blocked content changes, so only annotations are possible.'):'');warn.hidden=!warn.textContent;smsg.textContent='';go.disabled=false;sd.showModal();
   }
   async function make(){
-    go.disabled=true;smsg.textContent=T('만드는 중…','Working…');const k=key,D=M.D,flat=sd.querySelector('input:checked').value==='flat',n=ink.length;
+    go.disabled=true;smsg.textContent=T('만드는 중…','Working…');pressed=false;const stay=moaStay.begin();const k=key,D=M.D,flat=sd.querySelector('input:checked').value==='flat',n=ink.length;
     try{let u;if(isPdf()){const raw=new Uint8Array(await window.moaMark.file.arrayBuffer()),L=ink.slice();u=await bake(D,L,flat,raw);await check(u,D.pdf.numPages,L)}
-      else{const o=await press(D,ink.slice(),(i,n)=>{smsg.textContent=T(`만드는 중… ${i}/${n}쪽`,`Working… page ${i} of ${n}`);return k===key&&sd.open});if(!o)return;u=o.u;await check(u,o.pages,o.list)}
+      else{const o=await press(D,ink.slice(),(i,n)=>{smsg.textContent=T(`만드는 중… ${i}/${n}쪽${n>20?'. 다른 앱으로 옮겨 멈추더라도 다음에 이어서 만듭니다.':''}`,`Working… page ${i} of ${n}${n>20?'. If this stops while you use another app, you can continue later.':''}`);return k===key&&sd.open});if(!o)return;u=o.u;smsg.textContent=T('만든 파일을 확인하는 중…','Checking the new file…');await check(new Uint8Array(await u.arrayBuffer()),o.pages,o.list);pressed=true}
       if(k!==key||!sd.open)return;sd.close();const name=window.moaMark.stem(window.moaMark.file.name)+T('_필기','_written');
       await window.moaMark.offer({blob:new Blob([u],{type:'application/pdf'}),ext:'pdf'},name,T(`필기 ${n}획이 보이는 것을 확인했습니다. 이름 끝에 "_필기"가 붙은 이 파일을 보내십시오. 원본은 그대로입니다.${isPdf()?'':' 보내기 전에 열어 줄과 쪽을 확인하십시오.'}`,`Checked that all ${n} strokes show. Send this file, whose name ends in "_written". Your original is unchanged.`))}
     catch(e){console.error(e);smsg.textContent=e instanceof Hidden?T(flat&&can.note?'만든 파일에서 필기가 보이지 않아 저장을 멈췄습니다. "주석으로 넣기"로 다시 만드십시오. 필기는 앱에 그대로 남아 있습니다.':'만든 파일에서 필기가 보이지 않아 저장을 멈췄습니다. 필기는 앱에 그대로 남아 있습니다.','The writing is not visible in the new file, so it was not saved. Try the other option. Your writing is still in the app.'):T('PDF를 만들지 못했습니다. 필기는 앱에 그대로 남아 있습니다.','The PDF could not be made. Your writing is still in the app.')}
-    go.disabled=false;
+    finally{stay()}go.disabled=false;
   }
   async function bake(D,list,flat,raw){
     // 머리말(%PDF-) 앞에 군더더기가 있으면 새로 적는 위치가 어긋나므로 떼고 다시 연다
@@ -269,43 +284,57 @@ function start(M){
   // 화면의 쪽을 SVG 안에 그대로 옮겨 그림으로 연다. 밖의 주소를 부르지 못하므로 그림은 글 안에 넣는다
   async function snap(p,W,H,css){
     const n=p.node.cloneNode(true),A=[...p.node.querySelectorAll('img')],B=[...n.querySelectorAll('img')];n.hidden=false;
-    for(const[i,a]of A.entries()){const src=a.getAttribute('src')||'';if(!src||src.startsWith('data:'))continue;await a.decode?.().catch(()=>{});const w=a.naturalWidth,h=a.naturalHeight;if(!w||!h)continue;const q=Math.min(1,2400/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,w*q);c.height=Math.max(1,h*q);c.getContext('2d').drawImage(a,0,0,c.width,c.height);B[i].src=c.toDataURL('image/webp',.95);c.width=0}
+    for(const[i,a]of A.entries()){const src=a.getAttribute('src')||'';if(!src||src.startsWith('data:'))continue;if(!a.complete)await new Promise(r=>{a.addEventListener('load',r,{once:true});a.addEventListener('error',r,{once:true});setTimeout(r,5000)});const w=a.naturalWidth,h=a.naturalHeight;if(!w||!h)continue;const q=Math.min(1,2400/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,w*q);c.height=Math.max(1,h*q);c.getContext('2d').drawImage(a,0,0,c.width,c.height);B[i].src=c.toDataURL('image/webp',.95);c.width=0}
     const g=getComputedStyle(pages),bx=el('div',{className:'pg fl'}),fw=el('div',{className:'full-w'},n),pgs=el('div',{id:'pages',className:pages.className},bx),st=el('style',{textContent:css+'#pages{padding:0!important;gap:0!important;zoom:1!important;min-width:0!important;background:#fff!important}.pg{box-shadow:none!important}'});
     for(const[k,v]of[['--w',W],['--W',W],['--h',H],['--x',0]])bx.style.setProperty(k,v+'px');if(p.counters)bx.style.counterSet=p.counters;
     bx.append(fw);const root=el('div',{},st,pgs);root.style.cssText=`width:${W}px;height:${H}px;overflow:hidden;background:#fff;color:#000`;for(const k of['font-family','font-size','line-height','letter-spacing','word-break','overflow-wrap'])root.style.setProperty(k,g.getPropertyValue(k));
     const x=new XMLSerializer().serializeToString(root).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,''),t=`<svg xmlns="${NS}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">${x}</foreignObject></svg>`;
-    const im=new Image;im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(t.toWellFormed?.()??t);await im.decode();return im;
+    // decode()는 화면이 가려지면 끝나지 않을 수 있어 load를 기다린다
+    const im=new Image;await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(Error('snap '+p.n));im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(t.toWellFormed?.()??t)});return im;
   }
   // 그림의 y부터 h만큼(화면 px)을 k배로 그린다
   const band=(im,W,y,h,k)=>{const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(h*k);const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,0,-y*k);x.drawImage(im,0,0);return c};
+  // 만드는 도중에 휴대폰이 앱을 끌 수 있다. 끝낸 쪽을 'moapress'에 두고 다시 누르면 이어서 만든다. 한 번에 한 문서만 두고, 파일로 저장하면 지운다
+  const pdb=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open('moapress',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{try{const t=o.result.transaction('kv',mode),x=f(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();ok(x?.result)};t.onerror=t.onabort=()=>{o.result.close();no(t.error||Error('abort'))}}catch(e){o.result.close();no(e)}}});
+  const pget=k=>pdb('readonly',s=>s.get(k)),pput=(...L)=>pdb('readwrite',s=>{for(const[k,v]of L)s.put(v,k)}),pclear=()=>pdb('readwrite',s=>s.clear());
+  const VER=1,hash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)};
   async function press(D,list,prog){
-    const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/@import[^;]+;/g,''),out=[],items=[],P=M.P,k=(P.length>30?150:200)/96;
+    const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/@import[^;]+;/g,''),out=[],items=[],P=M.P,k=(P.length>30?150:200)/96,file=window.moaMark.file;
+    let keep=true,job={key,name:file?.name||'',total:P.length,done:0,t:Date.now()};
+    try{const o=await pget('job');if(o?.key===key&&o.total===P.length)job=o;else{await pclear();await pput(['job',{...job,file:new Blob([await file.arrayBuffer()],{type:file.type}),m:file.lastModified}]);job=await pget('job')}}catch(e){console.error(e);keep=false}
     for(const[i,p]of P.entries()){
-      if(!prog(i+1,P.length))return null;await new Promise(r=>setTimeout(r));
-      const v=sheet(M.V.find(v=>v.n===p.n)),W=p.w,H=Math.max(p.h,v.sh*PX),S=list.filter(s=>s.n===p.n),im=await snap(p,W,H,css),over=H/p.h;
-      // 작은 그림으로 빈 쪽이 나오지 않았는지 보고, 긴 쪽은 자를 자리를 찾는다
-      const q=Math.min(.5,8000/H),lo=band(im,W,0,H,q),lx=lo.getContext('2d'),lw=lo.width,lh=lo.height;let px=lx.getImageData(0,0,lw,lh).data,dark=0;for(let j=0;j<px.length;j+=4)if(px[j]+px[j+1]+px[j+2]<600)dark++;
-      if(!dark&&p.node.textContent.trim())throw Error('blank page '+p.n);
-      const parts=[];
-      if(over<1.12)parts.push({y:0,h:H,s:1/Math.max(1,over),top:0});
-      else{ // 내용이 종이보다 훨씬 길다: 글줄이나 필기를 가르지 않는 곳에서 여러 쪽으로 나눈다
-        lx.setTransform(q*PX,0,0,q*PX,0,0);lx.lineCap='round';for(const s of S){lx.strokeStyle='#000';lx.lineWidth=s.w+2;lx.stroke(new Path2D(path(s.p)))}px=lx.getImageData(0,0,lw,lh).data;
-        const g=getComputedStyle(p.node),pt=parseFloat(g.paddingTop)||48,pb=parseFloat(g.paddingBottom)||48,room=Math.max(p.h*.4,p.h-pt-pb);let y=0;
-        for(let c=0;c<500&&y<H-1;c++){const top=c?pt:0,max=c?room:p.h-pb;if(H-y<=max+(c?pb:pb)){parts.push({y,h:H-y,s:1,top});break}
-          let best=1e9,at=y+max;for(let r=Math.floor((y+max)*q);r>(y+max*.75)*q;r--){let d=0;for(let x=0;x<lw;x++){const o=(r*lw+x)*4;if(px[o]+px[o+1]+px[o+2]<690)d++}if(d<best){best=d;at=r/q;if(!d)break}}
-          parts.push({y,h:at-y,s:1,top});y=at}
-      }
-      lo.width=0;
-      for(const a of parts){const c=band(im,W,a.y,a.h,k),b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),iw=c.width,ih=c.height;c.width=0;if(!b)throw Error('image');
+      if(!prog(i+1,P.length))return null;
+      const v=sheet(M.V.find(v=>v.n===p.n)),W=p.w,H=Math.max(p.h,v.sh*PX),S=list.filter(s=>s.n===p.n),long=H/p.h>=1.12;
+      const sig=[VER,k,Math.round(W),Math.round(H),long?hash(JSON.stringify(S.map(s=>[s.w,s.p]))):''].join('|');
+      let c=keep?await pget('p'+p.n).catch(()=>null):null;
+      if(c?.sig!==sig){await moaStay.rest();c={sig,parts:await shoot(p,W,H,S,k,css,long)};
+        if(keep)try{job.done=Math.max(job.done,i+1);await pput(['p'+p.n,c],['job',job])}catch(e){console.error(e);keep=false}} // 저장 공간이 모자라면 남기지 않고 계속 만든다
+      for(const a of c.parts){
         const dx=(W-W*a.s)/2/PX,dy=a.top/PX-a.y*a.s/PX,y0=a.y/PX,y1=(a.y+a.h)/PX,n=out.length+1;
         const L=S.filter(s=>{for(let j=1;j<s.p.length;j+=2)if(s.p[j]>=y0-s.w&&s.p[j]<=y1+s.w)return true}).map(s=>({n,c:s.c,w:s.w*a.s,p:s.p.map((t,j)=>t*a.s+(j%2?dy:dx))}));
-        out.push({w:W/PX,h:p.h/PX,x:dx,y:a.top/PX,iw,ih,W:W*a.s/PX,H:a.h*a.s/PX,b:new Uint8Array(await b.arrayBuffer()),L});items.push(...L)}
+        out.push({w:W/PX,h:p.h/PX,x:dx,y:a.top/PX,iw:a.iw,ih:a.ih,W:W*a.s/PX,H:a.h*a.s/PX,b:a.b,L});items.push(...L)}
     }
     return{u:bind(out,window.moaMark.stem(window.moaMark.file?.name||'')),pages:out.length,list:items};
   }
+  // 쪽 하나 → [{y,h 그림으로 옮긴 부분, s 줄인 비율, top 종이 위쪽의 여백, iw, ih, b JPEG}]
+  async function shoot(p,W,H,S,k,css,long){
+    const im=await snap(p,W,H,css),parts=[],count=(x,w,h,lim)=>{const q=x.getImageData(0,0,w,h).data;let d=0;for(let j=0;j<q.length;j+=4)if(q[j]+q[j+1]+q[j+2]<lim)d++;return d},some=p.node.textContent.trim();
+    const jpeg=async(a,c)=>{const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));a.iw=c.width;a.ih=c.height;c.width=0;if(!b)throw Error('image');a.b=b;return a};
+    if(!long){const c=band(im,W,0,H,k);
+      if(some){const t=document.createElement('canvas');t.width=Math.ceil(c.width/3);t.height=Math.ceil(c.height/3);const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,t.width,t.height);if(!count(x,t.width,t.height,690))throw Error('blank page '+p.n);t.width=0}
+      return[await jpeg({y:0,h:H,s:1/Math.max(1,H/p.h),top:0},c)]}
+    // 내용이 종이보다 훨씬 길다: 글줄이나 필기를 가르지 않는 곳에서 여러 쪽으로 나눈다
+    const q=Math.min(.5,8000/H),lo=band(im,W,0,H,q),lx=lo.getContext('2d'),lw=lo.width,lh=lo.height;if(some&&!count(lx,lw,lh,690))throw Error('blank page '+p.n);
+    lx.setTransform(q*PX,0,0,q*PX,0,0);lx.lineCap='round';for(const s of S){lx.strokeStyle='#000';lx.lineWidth=s.w+2;lx.stroke(new Path2D(path(s.p)))}const px=lx.getImageData(0,0,lw,lh).data;
+    const g=getComputedStyle(p.node),pt=parseFloat(g.paddingTop)||48,pb=parseFloat(g.paddingBottom)||48,room=Math.max(p.h*.4,p.h-pt-pb);let y=0;
+    for(let c=0;c<500&&y<H-1;c++){const top=c?pt:0,max=c?room:p.h-pb;if(H-y<=max+pb){parts.push({y,h:H-y,s:1,top});break}
+      let best=1e9,at=y+max;for(let r=Math.floor((y+max)*q);r>(y+max*.75)*q;r--){let d=0;for(let x=0;x<lw;x++){const o=(r*lw+x)*4;if(px[o]+px[o+1]+px[o+2]<690)d++}if(d<best){best=d;at=r/q;if(!d)break}}
+      parts.push({y,h:at-y,s:1,top});y=at}
+    lo.width=0;for(const a of parts)await jpeg(a,band(im,W,a.y,a.h,k));return parts;
+  }
   // 쪽마다 그림 하나와 선들만 든 PDF를 적는다
   function bind(O,title){
-    const te=new TextEncoder,B=[],at=[];let off=0;const f=x=>(+x).toFixed(3).replace(/\.?0+$/,''),add=x=>{const b=typeof x==='string'?te.encode(x):x;B.push(b);off+=b.length},obj=(n,d,body)=>{at[n]=off;add(`${n} 0 obj\n${d}\n`);if(body){add('stream\n');add(body);add('\nendstream\n')}add('endobj\n')};
+    const te=new TextEncoder,B=[],at=[];let off=0;const f=x=>(+x).toFixed(3).replace(/\.?0+$/,''),add=x=>{const b=typeof x==='string'?te.encode(x):x;B.push(b);off+=b.size??b.length},obj=(n,d,body)=>{at[n]=off;add(`${n} 0 obj\n${d}\n`);if(body){add('stream\n');add(body);add('\nendstream\n')}add('endobj\n')};
     add('%PDF-1.4\n');add(new Uint8Array([37,226,227,207,211,10]));const id=i=>4+i*3;
     obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Count ${O.length} /Kids [${O.map((_,i)=>id(i)+' 0 R').join(' ')}] >>`);
     obj(3,`<< /Title <FEFF${[...Array(title.length)].map((_,i)=>title.charCodeAt(i).toString(16).padStart(4,'0')).join('').toUpperCase()}> /Producer (MoaReads) >>`);
@@ -314,9 +343,9 @@ function start(M){
       if(o.L.length){C.push(`q ${rc} re W n 1 J 1 j`);for(const s of o.L){const c=COLORS.find(c=>c[0]===s.c)?.[2]||[17,17,17],l=curve(s.p,(x,y)=>[x,o.h-y]).lines,d=[`${c.map(v=>f(v/255)).join(' ')} RG ${f(s.w)} w ${f(l[4])} ${f(l[5])} m`];for(let j=6;j<l.length;j+=6)d.push(isNaN(l[j])?`${f(l[j+4])} ${f(l[j+5])} l`:l.slice(j,j+6).map(f).join(' ')+' c');C.push(d.join(' ')+' S')}C.push('Q')}
       const body=te.encode(C.join('\n'));
       obj(n,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(o.w)} ${f(o.h)}] /Resources << /XObject << /I ${n+2} 0 R >> >> /Contents ${n+1} 0 R >>`);obj(n+1,`<< /Length ${body.length} >>`,body);
-      obj(n+2,`<< /Type /XObject /Subtype /Image /Width ${o.iw} /Height ${o.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${o.b.length} >>`,o.b)});
+      obj(n+2,`<< /Type /XObject /Subtype /Image /Width ${o.iw} /Height ${o.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${o.b.size} >>`,o.b)});
     const x=off;add(`xref\n0 ${at.length}\n0000000000 65535 f \n${at.slice(1).map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${at.length} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${x}\n%%EOF\n`);
-    const u=new Uint8Array(off);let q=0;for(const b of B){u.set(b,q);q+=b.length}return u;
+    return new Blob(B,{type:'application/pdf'});
   }
 
   // ---------- 자료 옮기기(app.js)가 쓴다 ----------
@@ -342,7 +371,7 @@ function start(M){
 
   // ---------- 안내 ----------
   // 판 번호 줄은 DOMContentLoaded에 생긴다. 이 파일이 먼저 돌 수 있어 기다렸다가 바꾼다
-  const name=()=>{const v=$('verline'),b=v?.querySelector('b')?.textContent.replace(/^(시험판|Beta) /,'')||'',t=T('필기·서명 시험판 3','Writing test 3');if(v)v.textContent=t+T(' · 바탕이 된 판 ',' · based on ')+b;if($('stage'))$('stage').textContent=t};
+  const name=()=>{const v=$('verline'),b=v?.querySelector('b')?.textContent.replace(/^(시험판|Beta) /,'')||'',t=T('필기·서명 시험판 4','Writing test 4');if(v)v.textContent=t+T(' · 바탕이 된 판 ',' · based on ')+b;if($('stage'))$('stage').textContent=t};
   document.readyState==='complete'?name():addEventListener('load',name);
   bar();
 }

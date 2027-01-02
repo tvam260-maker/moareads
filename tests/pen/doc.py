@@ -47,6 +47,25 @@ with sync_playwright() as pw:
     f=lambda:p.evaluate("(()=>{const a=document.querySelector('.pk path').getBoundingClientRect(),b=document.querySelector('.pg').getBoundingClientRect();return[(a.left-b.left)/b.width,(a.top-b.top)/b.width]})()")
     z=f();ok('HWP 확대해도 제자리',abs(z[0]-.2)<.01 and abs(z[1]-e[2])<.01,(z,e))
     p.evaluate("page.click()");p.evaluate("read.click()");p.wait_for_timeout(400);pen(p);ok('읽기에서 필기 → 원본',p.evaluate("moaPen.mode")=='page')
+    # 쪽이 많은 한글 문서: 만드는 도중에 앱이 꺼져도 이어서 만든다(2027-01-02 이용자가 102쪽 문서에서 겪음)
+    import time
+    x=zipfile.ZipFile(T+'a.hwpx');n0=x.read('Contents/section0.xml').decode();q='<hp:p id="0" paraPrIDRef="0" styleIDRef="0" pageBreak="%d"><hp:run charPrIDRef="0"><hp:t>%s</hp:t></hp:run></hp:p>'
+    with zipfile.ZipFile('long.hwpx','w')as o:
+        for i in x.infolist():o.writestr(i,n0.replace('</hs:sec>',''.join(q%(1,f'{k}쪽의 첫 줄')+(q%(0,'사람의 지각과 판단을 다루는 긴 문단입니다. '*8))*6 for k in range(2,103))+'</hs:sec>')if i.filename=='Contents/section0.xml'else x.read(i.filename))
+    p=new();opn(p,'long.hwpx');N=p.evaluate("moaPen.P.length");ok('102쪽 문서',N==102,N);pen(p);e=draw(p,1,.2,.6,150)
+    p.click('#psave');p.click('#psgo');t=time.time();p.wait_for_function("/ 40\\/|… 40\\//.test(psmsg.textContent)",timeout=120000);t40=time.time()-t;p.reload();p.wait_for_selector('#jobbox:not([hidden])');p.wait_for_timeout(300)
+    j=p.inner_text('#jobbox');ok('첫 화면에 만들던 PDF',('39쪽'in j or'40쪽'in j)and'102쪽'in j,j);p.screenshot(path='d_job.png')
+    p.evaluate("window.T0=[];new MutationObserver(()=>T0.push(psmsg.textContent)).observe(document.querySelector('#psmsg'),{childList:true,characterData:true,subtree:true})");t=time.time();p.click('#jobgo');p.wait_for_function("/102\\/102/.test(T0.join())||/… 45\\//.test(T0.join())",timeout=120000);t45=time.time()-t
+    p.wait_for_selector('#fdown',state='visible',timeout=200000);tt=time.time()-t;print('   40쪽까지 %.1f초, 이어서 45쪽까지 %.1f초, 끝까지 %.1f초'%(t40,t45,tt))
+    with p.expect_download()as dd:p.click('#fdown')
+    dd.value.save_as('d_long.pdf');d=P.PdfDocument('d_long.pdf');im=d[0].render(scale=2).to_pil();g=red(im);R=im.height/im.width;ok('이어 만든 파일의 쪽수와 필기 자리',len(d)==102 and g and abs(g[0]-.2)<.01 and abs(g[2]-e[2]/R)<.01,(len(d),g,os.path.getsize('d_long.pdf')))
+    dk=[(np.asarray(d[i].render(scale=.5).to_pil().convert('L'))<160).sum()for i in range(102)];ok('빈 쪽 없음',min(dk[1:])>50,min(dk[1:]))
+    p.click('#fx');p.wait_for_timeout(300);p.click('#pclose');p.evaluate("home.click()");p.wait_for_timeout(300);ok('저장하면 중간 결과를 지움',not p.is_visible('#jobbox'))
+    # 만드는 도중에 닫기를 눌러도 이어진다
+    p.set_input_files('#file','long.hwpx');p.wait_for_selector('.pg');p.wait_for_timeout(800);pen(p);p.click('#psave');p.click('#psgo');p.wait_for_function("/… 12\\//.test(psmsg.textContent)",timeout=60000);p.click('#psx');p.wait_for_timeout(500);p.click('#pclose');p.evaluate("home.click()");p.wait_for_selector('#jobbox:not([hidden])');p.click('#jobno');p.wait_for_timeout(300);ok('버리기',not p.is_visible('#jobbox'))
+    # 다른 앱으로 옮겨 화면이 가려진 동안(그리기 신호가 오지 않는 것을 흉내 낸다)에도 멈추지 않는다
+    p=new();p.add_init_script("window.RAF0=requestAnimationFrame;window.requestAnimationFrame=f=>window.HID?0:RAF0(f)");p.reload();p.wait_for_timeout(500);opn(p,T+'a.hwpx');pen(p);draw(p,1,.2,.6,90)
+    p.evaluate("HID=true;Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));psave.click();setTimeout(()=>psgo.click(),300)");p.wait_for_function("document.querySelector('#fdlg').open",timeout=20000,polling=200);ok('가려져 있어도 끝까지 만듦',True)
     # Word
     p=new(900,900);opn(p,T+'a.docx');pen(p);e=draw(p,1,.2,.6,200)
     if REAL:
