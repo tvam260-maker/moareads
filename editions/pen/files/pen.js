@@ -168,7 +168,7 @@ function start(M){
   async function enter(){
     if(!can1()||on)return;const k=key;
     const p=isPdf()?await M.D.pdf.getPermissions().catch(()=>null):null;await ready;if(k!==key||!can1())return;
-    can={edit:!p||p.includes(PERM.edit),note:!p||p.includes(PERM.note)};
+    can={edit:!p||p.includes(PERM.edit),note:!p||p.includes(PERM.note),pick:!p};
     if(!can.edit&&!can.note)return say(T('만든 사람이 편집을 막아 둔 PDF라 필기를 넣을 수 없습니다.','The author of this PDF has blocked changes, so you cannot write on it.'));
     if(M.mode==='read')await M.setMode('page');M.calm();if(k!==key)return;
     on=true;tool='pen';open.setAttribute('aria-pressed','true');document.body.classList.add('penning');box.hidden=false;getSelection()?.removeAllRanges();bar();refresh();
@@ -213,42 +213,49 @@ function start(M){
   function putSign(){if(!sign)return;const{v,S,c,w,r}=sign,k=r.w/w,g=id();const add=S.map(s=>({i:id(),n:v.n,c,w:r2(Math.max(.3,s.w*k)),g,p:s.p.map((q,i)=>r2((i%2?r.y:r.x)+q*k))}));dropSign();commit(add,[])}
 
   // ---------- 새 PDF로 저장 ----------
-  const rad=(v,t,s)=>el('label',{className:'cline'},el('input',{type:'radio',name:'pmode',value:v}),el('span',{},t,el('small',{textContent:s})));
+  const rad=(v,t,s,g='pmode')=>el('label',{className:'cline'},el('input',{type:'radio',name:g,value:v}),el('span',{},t,el('small',{textContent:s})));
   const warn=el('p',{id:'pswarn'}),smsg=el('p',{id:'psmsg',role:'status'}),go=btn(T('PDF 만들기','Make PDF'),()=>make(),{id:'psgo',className:'pick'});
+  const which=el('div',{id:'pswhich',style:'border-top:1px solid var(--line);margin-top:14px'},rad('all',T('모든 쪽','All pages'),'','ppage'),rad('ink',T('필기한 쪽만','Only pages with writing'),'','ppage')),WB=[...which.querySelectorAll('small')];
   const how=el('div',{},
     rad('flat',T('쪽에 합치기 (서명·제출용)','Merge into the page (signing, submitting)'),T('다른 앱에서 필기만 골라 지우기 어렵습니다.','Other apps cannot easily pick out and delete the writing.')),
     rad('note',T('주석으로 넣기 (교정용)','Add as annotations (reviewing)'),T('주석을 다루는 다른 PDF 앱에서 옮기거나 지울 수 있습니다.','PDF apps that edit annotations can move or delete it.'))),note=el('p',{id:'psnote',style:'margin-top:12px',hidden:true,textContent:T('쪽을 그림으로 굳혀 그 위에 필기를 넣습니다. 만든 PDF에서는 글자를 검색하거나 복사할 수 없습니다. 한컴 한글이나 Word에서 보던 것과 줄이나 쪽이 다를 수 있으니, 보내기 전에 열어 확인하십시오.','Each page is turned into a picture with your writing on top. Text in the new PDF cannot be searched or copied. Lines and pages may differ from Hancom Office or Word, so open the file and check it before you send it.')});
-  const sd=el('dialog',{id:'pensave'},el('h2',{textContent:T('필기를 넣은 PDF','PDF with your writing')}),el('p',{textContent:T('원본은 그대로 두고 새 파일을 만듭니다.','Your original stays as it is. A new file is made.')}),how,note,warn,go,smsg,btn(T('닫기','Close'),()=>sd.close(),{id:'psx'}));document.body.append(sd);
+  const sd=el('dialog',{id:'pensave'},el('h2',{textContent:T('필기를 넣은 PDF','PDF with your writing')}),el('p',{textContent:T('원본은 그대로 두고 새 파일을 만듭니다.','Your original stays as it is. A new file is made.')}),how,which,note,warn,go,smsg,btn(T('닫기','Close'),()=>sd.close(),{id:'psx'}));document.body.append(sd);
   const has=(b,t)=>{const k=[...t].map(c=>c.charCodeAt(0));let i=-1;while((i=b.indexOf(k[0],i+1))>=0){let j=1;while(j<k.length&&b[i+j]===k[j])j++;if(j===k.length)return true}return false};
   // 파일로 저장하면 중간 결과를 지운다
   let pressed=false;addEventListener('moasaved',()=>{if(pressed){pressed=false;pclear().then(showJob).catch(e=>console.error(e))}});
   // 첫 화면: 만들다 만 PDF
   const jt=el('p',{style:'margin:0 0 8px'}),jg=btn(T('이어서 만들기','Continue'),()=>goOn(),{id:'jobgo',className:'pick'}),jx=btn(T('버리기','Discard'),()=>pclear().then(showJob).catch(e=>console.error(e)),{id:'jobno'}),jb=el('section',{id:'jobbox',hidden:true},el('h2',{textContent:T('만들던 PDF','Unfinished PDF')}),jt,el('div',{className:'two',style:'justify-content:center'},jg,jx));$('nbox').before(jb);
-  async function showJob(){const o=await pget('job').catch(()=>null);jb.hidden=!o?.file;if(o?.file)jt.textContent=o.done<o.total?T(`${o.name} · ${o.total}쪽 가운데 ${o.done}쪽까지 만들었습니다.`,`${o.name} · ${o.done} of ${o.total} pages done.`):T(`${o.name} · 쪽을 모두 만들었습니다. 파일로 저장하면 끝납니다.`,`${o.name} · All pages are done. Save the file to finish.`)}
+  async function showJob(){const o=await pget('job').catch(()=>null);jb.hidden=!o;if(o)jt.textContent=o.done<o.total?T(`${o.name} · ${o.total}쪽 가운데 ${o.done}쪽까지 만들었습니다.`,`${o.name} · ${o.done} of ${o.total} pages done.`):T(`${o.name} · 쪽을 모두 만들었습니다. 파일로 저장하면 끝납니다.`,`${o.name} · All pages are done. Save the file to finish.`)}
   async function goOn(){
-    const o=await pget('job').catch(()=>null);if(!o?.file)return showJob();jg.disabled=true;
-    try{await window.openFiles([new File([o.file],o.name,{type:o.file.type,lastModified:o.m||Date.now()})]);
+    const o=await pget('job').catch(()=>null),F=o&&(o.file?{b:o.file,m:o.m}:await pget('file').catch(()=>null));if(!F)return pclear().then(showJob).catch(()=>{});jg.disabled=true;
+    try{await window.openFiles([new File([F.b],o.name,{type:F.b.type,lastModified:F.m||Date.now()})]);
       for(let i=0;i<100&&!(key&&key.split('#')[0]===o.key.split('#')[0]);i++)await new Promise(r=>setTimeout(r,50));
       if(o.key.endsWith('#chg')&&key!==o.key){$('chg').click();for(let i=0;i<100&&key!==o.key;i++)await new Promise(r=>setTimeout(r,50))}
       if(key!==o.key)throw Error('job');await ready;if(!ink.length)return say(T('이 문서의 필기가 없어 이어서 만들 수 없습니다.','There is no writing on this document, so it cannot be continued.'));
-      await enter();await askSave();make();
+      await enter();await askSave();if(o.only)sd.querySelector('[value=ink]').checked=true;make();
     }catch(e){console.error(e);say(T('이어서 만들지 못했습니다. 문서를 다시 열고 "필기"에서 저장하십시오.','Could not continue. Open the document again and save from Write.'))}finally{jg.disabled=false}
   }
   addEventListener('moadoc',()=>setTimeout(()=>{if(!M.D)showJob()}));setTimeout(showJob);
   async function askSave(){
     const k=key,f=window.moaMark.file;let signed=false;if(isPdf())try{signed=has(new Uint8Array(await f.arrayBuffer()),'/ByteRange')}catch(e){console.error(e)}if(k!==key)return;
-    how.hidden=!isPdf();note.hidden=isPdf();if(!isPdf())can={edit:true,note:false};
-    const R=Object.fromEntries([...sd.querySelectorAll('input')].map(x=>[x.value,x]));R.flat.disabled=!can.edit;R.note.disabled=!can.note;(can.edit?R.flat:R.note).checked=true;
+    how.hidden=!isPdf();note.hidden=isPdf();if(!isPdf())can={edit:true,note:false,pick:true};
+    const R=Object.fromEntries([...sd.querySelectorAll('input')].map(x=>[x.value,x]));R.flat.disabled=!can.edit;R.note.disabled=!can.note;(can.edit?R.flat:R.note).checked=true;R.all.checked=true;
+    const nk=new Set(ink.map(s=>s.n)).size,N=M.P.length;WB[0].textContent=T(`${N}쪽`,`${N} pages`);WB[1].textContent=T(`${nk}쪽. 빨리 만들어지고 파일이 작습니다.`,`${nk} ${nk>1?'pages':'page'}. Faster, and the file is smaller.`);which.hidden=nk>=N;R.ink.disabled=isPdf()&&!can.pick;
     warn.textContent=(signed?T('전자서명된 PDF입니다. 필기를 넣은 새 파일에서는 기존 전자서명이 유효하지 않다고 나올 수 있습니다. ','This PDF is digitally signed. The new file may show the existing signature as invalid. '):'')+(!can.edit?T('만든 사람이 내용 수정을 막아 두어 주석으로만 넣을 수 있습니다.','The author blocked content changes, so only annotations are possible.'):'');warn.hidden=!warn.textContent;smsg.textContent='';go.disabled=false;sd.showModal();
   }
   async function make(){
-    go.disabled=true;smsg.textContent=T('만드는 중…','Working…');pressed=false;const stay=moaStay.begin();const k=key,D=M.D,flat=sd.querySelector('input:checked').value==='flat',n=ink.length;
-    try{let u;if(isPdf()){const raw=new Uint8Array(await window.moaMark.file.arrayBuffer()),L=ink.slice();u=await bake(D,L,flat,raw);await check(u,D.pdf.numPages,L)}
-      else{const o=await press(D,ink.slice(),(i,n)=>{smsg.textContent=T(`만드는 중… ${i}/${n}쪽${n>20?'. 다른 앱으로 옮겨 멈추더라도 다음에 이어서 만듭니다.':''}`,`Working… page ${i} of ${n}${n>20?'. If this stops while you use another app, you can continue later.':''}`);return k===key&&sd.open});if(!o)return;u=o.u;smsg.textContent=T('만든 파일을 확인하는 중…','Checking the new file…');await check(new Uint8Array(await u.arrayBuffer()),o.pages,o.list);pressed=true}
-      if(k!==key||!sd.open)return;sd.close();const name=window.moaMark.stem(window.moaMark.file.name)+T('_필기','_written');
-      await window.moaMark.offer({blob:new Blob([u],{type:'application/pdf'}),ext:'pdf'},name,T(`필기 ${n}획이 보이는 것을 확인했습니다. 이름 끝에 "_필기"가 붙은 이 파일을 보내십시오. 원본은 그대로입니다.${isPdf()?'':' 보내기 전에 열어 줄과 쪽을 확인하십시오.'}`,`Checked that all ${n} strokes show. Send this file, whose name ends in "_written". Your original is unchanged.`))}
-    catch(e){console.error(e);smsg.textContent=e instanceof Hidden?T(flat&&can.note?'만든 파일에서 필기가 보이지 않아 저장을 멈췄습니다. "주석으로 넣기"로 다시 만드십시오. 필기는 앱에 그대로 남아 있습니다.':'만든 파일에서 필기가 보이지 않아 저장을 멈췄습니다. 필기는 앱에 그대로 남아 있습니다.','The writing is not visible in the new file, so it was not saved. Try the other option. Your writing is still in the app.'):T('PDF를 만들지 못했습니다. 필기는 앱에 그대로 남아 있습니다.','The PDF could not be made. Your writing is still in the app.')}
+    go.disabled=true;smsg.textContent=T('만드는 중…','Working…');pressed=false;const stay=moaStay.begin();const k=key,D=M.D,flat=sd.querySelector('[name=pmode]:checked').value==='flat',only=!which.hidden&&sd.querySelector('[name=ppage]:checked').value==='ink',n=ink.length;
+    try{let u;if(isPdf()){const raw=new Uint8Array(await window.moaMark.file.arrayBuffer()),L=ink.slice();u=await bake(D,L,flat,raw);await check(u,D.pdf.numPages,L);if(only)u=await pick(u,L)}
+      else{const o=await press(D,ink.slice(),only,(i,n)=>{smsg.textContent=T(`만드는 중… ${i}/${n}쪽${n>20?'. 다른 앱으로 옮겨 멈추더라도 다음에 이어서 만듭니다.':''}`,`Working… page ${i} of ${n}${n>20?'. If this stops while you use another app, you can continue later.':''}`);return k===key&&sd.open});if(!o)return;u=o.u;smsg.textContent=T('만든 파일을 확인하는 중…','Checking the new file…');await check(new Uint8Array(await o.test.arrayBuffer()),o.pages,o.list);pressed=true}
+      if(k!==key||!sd.open)return;sd.close();const name=window.moaMark.stem(window.moaMark.file.name)+(only?T('_필기한 쪽','_written pages'):T('_필기','_written'));
+      await window.moaMark.offer({blob:new Blob([u],{type:'application/pdf'}),ext:'pdf'},name,T(`필기 ${n}획이 보이는 것을 확인했습니다. 이름 끝에 "${only?'_필기한 쪽"이':'_필기"가'} 붙은 이 파일을 보내십시오. 원본은 그대로입니다.${isPdf()?'':' 보내기 전에 열어 줄과 쪽을 확인하십시오.'}`,`Checked that all ${n} strokes show. Send this file, whose name ends in "${only?'_written pages':'_written'}". Your original is unchanged.`))}
+    catch(e){console.error(e);smsg.textContent=e instanceof Hidden?T(flat&&can.note?'만든 파일에서 필기가 보이지 않아 저장을 멈췄습니다. "주석으로 넣기"로 다시 만드십시오. 필기는 앱에 그대로 남아 있습니다.':'만든 파일에서 필기가 보이지 않아 저장을 멈췄습니다. 필기는 앱에 그대로 남아 있습니다.','The writing is not visible in the new file, so it was not saved. Try the other option. Your writing is still in the app.'):T(`PDF를 만들지 못했습니다. ${e?.page?e.page+'쪽에서 멈췄습니다. ':''}필기와 끝낸 쪽은 앱에 남아 있어, 다시 누르면 이어서 만듭니다. (이유: ${String(e?.why||e?.message||e?.name||e).slice(0,120)})`,`The PDF could not be made${e?.page?' (stopped at page '+e.page+')':''}. Your writing and finished pages are kept, so you can press again to continue. (Reason: ${String(e?.why||e?.message||e?.name||e).slice(0,120)})`)}
     finally{stay()}go.disabled=false;
+  }
+  // 필기한 쪽만 남긴다. 쪽은 PDF.js가 그대로 옮긴다
+  async function pick(u,list){
+    const L=await M.lib(),t=L.getDocument({data:u.slice(),isEvalSupported:false}),N=[...new Set(list.map(s=>s.n))].sort((a,b)=>a-b);
+    try{const d=await t.promise,o=await d.extractPages([{document:null,includePages:N.map(n=>n-1)}]);if(!o?.length)throw Error('extract');await check(o,N.length,list.map(s=>({...s,n:N.indexOf(s.n)+1})));return o}finally{t.destroy().catch(()=>{})}
   }
   async function bake(D,list,flat,raw){
     // 머리말(%PDF-) 앞에 군더더기가 있으면 새로 적는 위치가 어긋나므로 떼고 다시 연다
@@ -282,9 +289,14 @@ function start(M){
   // ---------- 한글·Word: 원본 화면의 쪽을 그림으로 굳히고 필기를 선으로 얹어 PDF를 직접 만든다 ----------
   // 인쇄 창을 쓰지 않는다. 클로드에서 연 화면은 인쇄를 막고, 인쇄로 만든 파일은 앱으로 돌아오지 않는다
   // 화면의 쪽을 SVG 안에 그대로 옮겨 그림으로 연다. 밖의 주소를 부르지 못하므로 그림은 글 안에 넣는다
-  async function snap(p,W,H,css){
+  // 비치는 곳이 없는 그림인가. 작게 줄여 본다
+  const solid=c=>{const t=document.createElement('canvas');t.width=t.height=48;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,48,48);const d=x.getImageData(0,0,48,48).data;for(let i=3;i<d.length;i+=4)if(d[i]<255)return false;return true};
+  async function snap(p,W,H,css,k){
     const n=p.node.cloneNode(true),A=[...p.node.querySelectorAll('img')],B=[...n.querySelectorAll('img')];n.hidden=false;
-    for(const[i,a]of A.entries()){const src=a.getAttribute('src')||'';if(!src||src.startsWith('data:'))continue;if(!a.complete)await new Promise(r=>{a.addEventListener('load',r,{once:true});a.addEventListener('error',r,{once:true});setTimeout(r,5000)});const w=a.naturalWidth,h=a.naturalHeight;if(!w||!h)continue;const q=Math.min(1,2400/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,w*q);c.height=Math.max(1,h*q);c.getContext('2d').drawImage(a,0,0,c.width,c.height);B[i].src=c.toDataURL('image/webp',.95);c.width=0}
+    for(const[i,a]of A.entries()){const src=a.getAttribute('src')||'';if(!src||src.startsWith('data:'))continue;if(!a.complete)await new Promise(r=>{a.addEventListener('load',r,{once:true});a.addEventListener('error',r,{once:true});setTimeout(r,5000)});const w=a.naturalWidth,h=a.naturalHeight;if(!w||!h)continue;
+      // 종이에 찍힐 크기만큼만 줄여 넣는다. 원래 크기로 다시 압축하면 쪽마다 몇 초씩 걸린다
+      const z=a.getBoundingClientRect(),y=pages.getBoundingClientRect().width?z.width/(M.V.find(v=>v.n===p.n)?.box.getBoundingClientRect().width||1)*W:0,q=Math.min(1,y?y*k*1.15/w:1,2400/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*q));c.height=Math.max(1,Math.round(h*q));const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(a,0,0,c.width,c.height);
+      B[i].src=c.toDataURL(solid(c)?'image/jpeg':'image/png',.9);c.width=0}
     const g=getComputedStyle(pages),bx=el('div',{className:'pg fl'}),fw=el('div',{className:'full-w'},n),pgs=el('div',{id:'pages',className:pages.className},bx),st=el('style',{textContent:css+'#pages{padding:0!important;gap:0!important;zoom:1!important;min-width:0!important;background:#fff!important}.pg{box-shadow:none!important}'});
     for(const[k,v]of[['--w',W],['--W',W],['--h',H],['--x',0]])bx.style.setProperty(k,v+'px');if(p.counters)bx.style.counterSet=p.counters;
     bx.append(fw);const root=el('div',{},st,pgs);root.style.cssText=`width:${W}px;height:${H}px;overflow:hidden;background:#fff;color:#000`;for(const k of['font-family','font-size','line-height','letter-spacing','word-break','overflow-wrap'])root.style.setProperty(k,g.getPropertyValue(k));
@@ -297,34 +309,62 @@ function start(M){
   // 만드는 도중에 휴대폰이 앱을 끌 수 있다. 끝낸 쪽을 'moapress'에 두고 다시 누르면 이어서 만든다. 한 번에 한 문서만 두고, 파일로 저장하면 지운다
   const pdb=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open('moapress',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);o.onsuccess=()=>{try{const t=o.result.transaction('kv',mode),x=f(t.objectStore('kv'));t.oncomplete=()=>{o.result.close();ok(x?.result)};t.onerror=t.onabort=()=>{o.result.close();no(t.error||Error('abort'))}}catch(e){o.result.close();no(e)}}});
   const pget=k=>pdb('readonly',s=>s.get(k)),pput=(...L)=>pdb('readwrite',s=>{for(const[k,v]of L)s.put(v,k)}),pclear=()=>pdb('readwrite',s=>s.clear());
-  const VER=1,hash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)};
-  async function press(D,list,prog){
-    const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n').replace(/@import[^;]+;/g,''),out=[],items=[],P=M.P,k=(P.length>30?150:200)/96,file=window.moaMark.file;
-    let keep=true,job={key,name:file?.name||'',total:P.length,done:0,t:Date.now()};
-    try{const o=await pget('job');if(o?.key===key&&o.total===P.length)job=o;else{await pclear();await pput(['job',{...job,file:new Blob([await file.arrayBuffer()],{type:file.type}),m:file.lastModified}]);job=await pget('job')}}catch(e){console.error(e);keep=false}
-    for(const[i,p]of P.entries()){
-      if(!prog(i+1,P.length))return null;
-      const v=sheet(M.V.find(v=>v.n===p.n)),W=p.w,H=Math.max(p.h,v.sh*PX),S=list.filter(s=>s.n===p.n),long=H/p.h>=1.12;
-      const sig=[VER,k,Math.round(W),Math.round(H),long?hash(JSON.stringify(S.map(s=>[s.w,s.p]))):''].join('|');
+  const VER=2,hash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)};
+  // 쪽을 그리는 데 쓰이는 규칙만 고른다. 쪽마다 앱의 모든 규칙을 다시 읽으면 느리다
+  function rules(){
+    const own=$('css'),o=[];for(const e of document.querySelectorAll('style')){if(own?.contains(e)){o.push(e.textContent);continue}
+      let R;try{R=e.sheet.cssRules}catch{o.push(e.textContent);continue}
+      for(const q of R){if(q.type===3)continue;if(q.type!==1){if(q.type===5)o.push(q.cssText);continue}
+        const t=q.selectorText.replace(/::?(before|after|first-line|first-letter|marker)/g,'');let hit=true;try{hit=/^\s*(:root|\*)/.test(t)||pages.matches(t)||!!pages.querySelector(t)}catch{}if(hit)o.push(q.cssText)}}
+    return o.join('\n').replace(/@import[^;]+;/g,'')}
+  // JPEG으로 굳히는 일은 일꾼에게 맡겨 다음 쪽을 그리는 동안 함께 한다. 일꾼을 쓸 수 없으면 여기서 한다
+  function presser(q){
+    let w=null,id=0;const W=new Map();try{w=new Worker(URL.createObjectURL(new Blob([`onmessage=async({data:{i,b,q}})=>{try{const c=new OffscreenCanvas(b.width,b.height);c.getContext('2d').drawImage(b,0,0);b.close();const a=await(await c.convertToBlob({type:'image/jpeg',quality:q})).arrayBuffer();postMessage({i,a},[a])}catch(e){postMessage({i,e:String(e)})}}`],{type:'text/javascript'})));
+      w.onmessage=({data:d})=>{const f=W.get(d.i);W.delete(d.i);f?.(d.a||null)};w.onerror=()=>{for(const f of W.values())f(null);W.clear();w=null}}catch{w=null}
+    const here=async c=>{const b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(!b)throw Error('jpeg');return b.arrayBuffer()};
+    return{async one(c){let a=null;if(w)try{const b=await createImageBitmap(c),i=++id;a=await new Promise(r=>{W.set(i,r);w.postMessage({i,b,q},[b])})}catch(e){console.error(e)}a||=await here(c);c.width=0;return a},end(){w?.terminate()}};
+  }
+  // only: 필기한 쪽만
+  async function press(D,list,only,prog){
+    const inked=new Set(list.map(s=>s.n)),P=M.P.filter(p=>!only||inked.has(p.n)),many=P.length>30,k=(many?150:200)/96,css=rules(),file=window.moaMark.file,out=[],items=[],enc=presser(many?.82:.9);
+    let keep=true,job={key,name:file?.name||'',total:P.length,only,done:0,t:Date.now()};
+    try{const o=await pget('job');if(o?.key===key&&!o.file)job={...job,done:o.only===only?o.done:0};else{await pclear();await pput(['file',{b:new Blob([await file.arrayBuffer()],{type:file.type}),m:file.lastModified}])}await pput(['job',job])}catch(e){console.error(e);keep=false}
+    // 크기는 미리 한 번에 잰다. 쪽마다 재면 긴 문서 전체를 다시 배치한다
+    const G=P.map(p=>{const v=M.V.find(v=>v.n===p.n),q=v.box.getBoundingClientRect();return{p,W:p.w,H:Math.max(p.h,q.width?q.height/q.width*v.w:0),S:list.filter(s=>s.n===p.n)}}),R=new Array(G.length),run=new Set;let done=0,bad=null;
+    const one=async(g,i)=>{
+      const{p,W,H,S}=g,long=H/p.h>=1.12,sig=[VER,k.toFixed(3),Math.round(W),Math.round(H),long?hash(JSON.stringify(S.map(s=>[s.w,s.p]))):''].join('|');
       let c=keep?await pget('p'+p.n).catch(()=>null):null;
-      if(c?.sig!==sig){await moaStay.rest();c={sig,parts:await shoot(p,W,H,S,k,css,long)};
-        if(keep)try{job.done=Math.max(job.done,i+1);await pput(['p'+p.n,c],['job',job])}catch(e){console.error(e);keep=false}} // 저장 공간이 모자라면 남기지 않고 계속 만든다
-      for(const a of c.parts){
-        const dx=(W-W*a.s)/2/PX,dy=a.top/PX-a.y*a.s/PX,y0=a.y/PX,y1=(a.y+a.h)/PX,n=out.length+1;
-        const L=S.filter(s=>{for(let j=1;j<s.p.length;j+=2)if(s.p[j]>=y0-s.w&&s.p[j]<=y1+s.w)return true}).map(s=>({n,c:s.c,w:s.w*a.s,p:s.p.map((t,j)=>t*a.s+(j%2?dy:dx))}));
-        out.push({w:W/PX,h:p.h/PX,x:dx,y:a.top/PX,iw:a.iw,ih:a.ih,W:W*a.s/PX,H:a.h*a.s/PX,b:a.b,L});items.push(...L)}
-    }
-    return{u:bind(out,window.moaMark.stem(window.moaMark.file?.name||'')),pages:out.length,list:items};
+      if(c?.sig!==sig){let parts;
+        try{parts=await shoot(p,W,H,S,k,css,long,enc)}catch(e){console.error(e);await moaStay.rest();
+          try{parts=await shoot(p,W,H,S,Math.min(k,1.25),css,long,enc)}catch(e){throw Object.assign(Error(`${p.n}: ${e?.message||e}`),{page:p.n,why:e?.message||String(e)})}} // 메모리가 모자랐을 수 있어 조금 거칠게 한 번 더 한다
+        c={sig,parts};if(keep)try{await pput(['p'+p.n,c])}catch(e){console.error(e);keep=false}} // 저장 공간이 모자라면 남기지 않고 계속 만든다
+      R[i]=c.parts;done++;prog(done,G.length);if(keep&&done>job.done&&(done%5===0||done===G.length)){job.done=done;await pput(['job',job]).catch(()=>{})}
+    };
+    try{
+      for(const[i,g]of G.entries()){
+        if(!prog(done,G.length))return null;if(bad)break;
+        const t=one(g,i).catch(e=>{bad??=e}).finally(()=>run.delete(t));run.add(t);if(run.size>=3)await Promise.race(run);await moaStay.rest();
+      }
+      await Promise.all(run);if(bad)throw bad;if(!prog(done,G.length))return null;
+    }finally{await Promise.allSettled(run);enc.end()}
+    for(const[i,{p,W,S}]of G.entries())for(const a of R[i]){
+      const dx=(W-W*a.s)/2/PX,dy=a.top/PX-a.y*a.s/PX,y0=a.y/PX,y1=(a.y+a.h)/PX;
+      const L=S.filter(s=>{for(let j=1;j<s.p.length;j+=2)if(s.p[j]>=y0-s.w&&s.p[j]<=y1+s.w)return true}).map(s=>({c:s.c,w:s.w*a.s,p:s.p.map((t,j)=>t*a.s+(j%2?dy:dx))}));
+      if(only&&!L.length)continue;out.push({w:W/PX,h:p.h/PX,x:dx,y:a.top/PX,iw:a.iw,ih:a.ih,W:W*a.s/PX,H:a.h*a.s/PX,b:a.b,L})}
+    // 확인은 필기한 쪽만 따로 묶어 한다. 큰 파일을 통째로 다시 열면 폰의 메모리가 모자랄 수 있다
+    const X=out.filter(o=>o.L.length);X.forEach((o,i)=>items.push(...o.L.map(l=>({...l,n:i+1}))));const name=window.moaMark.stem(file?.name||'');
+    return{u:bind(out,name),test:bind(X,name),pages:X.length,list:items};
   }
   // 쪽 하나 → [{y,h 그림으로 옮긴 부분, s 줄인 비율, top 종이 위쪽의 여백, iw, ih, b JPEG}]
-  async function shoot(p,W,H,S,k,css,long){
-    const im=await snap(p,W,H,css),parts=[],count=(x,w,h,lim)=>{const q=x.getImageData(0,0,w,h).data;let d=0;for(let j=0;j<q.length;j+=4)if(q[j]+q[j+1]+q[j+2]<lim)d++;return d},some=p.node.textContent.trim();
-    const jpeg=async(a,c)=>{const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));a.iw=c.width;a.ih=c.height;c.width=0;if(!b)throw Error('image');a.b=b;return a};
-    if(!long){const c=band(im,W,0,H,k);
-      if(some){const t=document.createElement('canvas');t.width=Math.ceil(c.width/3);t.height=Math.ceil(c.height/3);const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,t.width,t.height);if(!count(x,t.width,t.height,690))throw Error('blank page '+p.n);t.width=0}
-      return[await jpeg({y:0,h:H,s:1/Math.max(1,H/p.h),top:0},c)]}
+  async function shoot(p,W,H,S,k,css,long,enc){
+    const im=await snap(p,W,H,css,k),parts=[],count=(x,w,h,lim)=>{const q=x.getImageData(0,0,w,h).data;let d=0;for(let j=0;j<q.length;j+=4)if(q[j]+q[j+1]+q[j+2]<lim)d++;return d};
+    // 눈에 보이는 글자가 넉넉히 있는데 그림이 하얗다면 잘못 그린 것이다. 보이지 않는 글자만 있거나 거의 빈 쪽은 그대로 둔다
+    const some=(p.node.textContent.match(/[\p{L}\p{N}]/gu)||[]).length>=10;
+    const jpeg=async(a,c)=>{a.iw=c.width;a.ih=c.height;a.b=await enc.one(c);return a};
+    const empty=c=>{const t=document.createElement('canvas');t.width=Math.ceil(c.width/3);t.height=Math.ceil(c.height/3);const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,t.width,t.height);return!count(x,t.width,t.height,720)};
+    if(!long){const c=band(im,W,0,H,k);if(some&&empty(c))throw Error('blank');return[await jpeg({y:0,h:H,s:1/Math.max(1,H/p.h),top:0},c)]}
     // 내용이 종이보다 훨씬 길다: 글줄이나 필기를 가르지 않는 곳에서 여러 쪽으로 나눈다
-    const q=Math.min(.5,8000/H),lo=band(im,W,0,H,q),lx=lo.getContext('2d'),lw=lo.width,lh=lo.height;if(some&&!count(lx,lw,lh,690))throw Error('blank page '+p.n);
+    const q=Math.min(.5,8000/H),lo=band(im,W,0,H,q),lx=lo.getContext('2d'),lw=lo.width,lh=lo.height;if(some&&!count(lx,lw,lh,720))throw Error('blank');
     lx.setTransform(q*PX,0,0,q*PX,0,0);lx.lineCap='round';for(const s of S){lx.strokeStyle='#000';lx.lineWidth=s.w+2;lx.stroke(new Path2D(path(s.p)))}const px=lx.getImageData(0,0,lw,lh).data;
     const g=getComputedStyle(p.node),pt=parseFloat(g.paddingTop)||48,pb=parseFloat(g.paddingBottom)||48,room=Math.max(p.h*.4,p.h-pt-pb);let y=0;
     for(let c=0;c<500&&y<H-1;c++){const top=c?pt:0,max=c?room:p.h-pb;if(H-y<=max+pb){parts.push({y,h:H-y,s:1,top});break}
@@ -334,7 +374,7 @@ function start(M){
   }
   // 쪽마다 그림 하나와 선들만 든 PDF를 적는다
   function bind(O,title){
-    const te=new TextEncoder,B=[],at=[];let off=0;const f=x=>(+x).toFixed(3).replace(/\.?0+$/,''),add=x=>{const b=typeof x==='string'?te.encode(x):x;B.push(b);off+=b.size??b.length},obj=(n,d,body)=>{at[n]=off;add(`${n} 0 obj\n${d}\n`);if(body){add('stream\n');add(body);add('\nendstream\n')}add('endobj\n')};
+    const te=new TextEncoder,B=[],at=[];let off=0;const f=x=>(+x).toFixed(3).replace(/\.?0+$/,''),add=x=>{const b=typeof x==='string'?te.encode(x):x;B.push(b);off+=b.byteLength??b.length},obj=(n,d,body)=>{at[n]=off;add(`${n} 0 obj\n${d}\n`);if(body){add('stream\n');add(body);add('\nendstream\n')}add('endobj\n')};
     add('%PDF-1.4\n');add(new Uint8Array([37,226,227,207,211,10]));const id=i=>4+i*3;
     obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Count ${O.length} /Kids [${O.map((_,i)=>id(i)+' 0 R').join(' ')}] >>`);
     obj(3,`<< /Title <FEFF${[...Array(title.length)].map((_,i)=>title.charCodeAt(i).toString(16).padStart(4,'0')).join('').toUpperCase()}> /Producer (MoaReads) >>`);
@@ -343,7 +383,7 @@ function start(M){
       if(o.L.length){C.push(`q ${rc} re W n 1 J 1 j`);for(const s of o.L){const c=COLORS.find(c=>c[0]===s.c)?.[2]||[17,17,17],l=curve(s.p,(x,y)=>[x,o.h-y]).lines,d=[`${c.map(v=>f(v/255)).join(' ')} RG ${f(s.w)} w ${f(l[4])} ${f(l[5])} m`];for(let j=6;j<l.length;j+=6)d.push(isNaN(l[j])?`${f(l[j+4])} ${f(l[j+5])} l`:l.slice(j,j+6).map(f).join(' ')+' c');C.push(d.join(' ')+' S')}C.push('Q')}
       const body=te.encode(C.join('\n'));
       obj(n,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(o.w)} ${f(o.h)}] /Resources << /XObject << /I ${n+2} 0 R >> >> /Contents ${n+1} 0 R >>`);obj(n+1,`<< /Length ${body.length} >>`,body);
-      obj(n+2,`<< /Type /XObject /Subtype /Image /Width ${o.iw} /Height ${o.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${o.b.size} >>`,o.b)});
+      obj(n+2,`<< /Type /XObject /Subtype /Image /Width ${o.iw} /Height ${o.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${o.b.byteLength} >>`,o.b)});
     const x=off;add(`xref\n0 ${at.length}\n0000000000 65535 f \n${at.slice(1).map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${at.length} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${x}\n%%EOF\n`);
     return new Blob(B,{type:'application/pdf'});
   }
@@ -366,12 +406,12 @@ function start(M){
   // ---------- 원본을 저장하는 단추와 헷갈리지 않게 한다 ----------
   // "파일로 저장"(dsave)은 필기가 없는 원본을 저장한다. 필기가 있으면 먼저 필기를 넣을지 묻는다
   const plain=btn(T('필기 없이 원본 저장','Save the original without writing'),()=>{sd.close();pass=true;$('dsave')?.click()},{id:'psorig',hidden:true});go.after(plain);let pass=false;
-  addEventListener('click',e=>{if(e.target.closest?.('#dsave')&&can1()&&ink.length){if(pass){pass=false;return}stop(e);ready.then(async()=>{const p=isPdf()?await M.D.pdf.getPermissions().catch(()=>null):null;can={edit:!p||p.includes(PERM.edit),note:!p||p.includes(PERM.note)};await askSave();plain.hidden=false})}},O);
+  addEventListener('click',e=>{if(e.target.closest?.('#dsave')&&can1()&&ink.length){if(pass){pass=false;return}stop(e);ready.then(async()=>{const p=isPdf()?await M.D.pdf.getPermissions().catch(()=>null):null;can={edit:!p||p.includes(PERM.edit),note:!p||p.includes(PERM.note),pick:!p};await askSave();plain.hidden=false})}},O);
   sd.addEventListener('close',()=>{plain.hidden=true});
 
   // ---------- 안내 ----------
   // 판 번호 줄은 DOMContentLoaded에 생긴다. 이 파일이 먼저 돌 수 있어 기다렸다가 바꾼다
-  const name=()=>{const v=$('verline'),b=v?.querySelector('b')?.textContent.replace(/^(시험판|Beta) /,'')||'',t=T('필기·서명 시험판 4','Writing test 4');if(v)v.textContent=t+T(' · 바탕이 된 판 ',' · based on ')+b;if($('stage'))$('stage').textContent=t};
+  const name=()=>{const v=$('verline'),b=v?.querySelector('b')?.textContent.replace(/^(시험판|Beta) /,'')||'',t=T('필기·서명 시험판 5','Writing test 5');if(v)v.textContent=t+T(' · 바탕이 된 판 ',' · based on ')+b;if($('stage'))$('stage').textContent=t};
   document.readyState==='complete'?name():addEventListener('load',name);
   bar();
 }

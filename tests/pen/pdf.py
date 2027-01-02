@@ -107,6 +107,13 @@ with sync_playwright() as pw:
         if cw:p.fill('#pw',cw);p.click('#pwf button >> nth=0')
         p.wait_for_timeout(900)
         if f=='n.pdf'and mode=='flat':p.screenshot(path='s7.png')
+    # 필기한 쪽만(PDF)
+    for mode in('flat','note'):
+        opn('n.pdf');p.evaluate("document.querySelector('#pen').click()");p.wait_for_timeout(350);p.click('#perase');p.click('#phintb')
+        p.evaluate("(e=>{e.value=2;e.dispatchEvent(new Event('change'))})(pg)");p.wait_for_timeout(350);k=p.locator('.pg[data-n="2"]').bounding_box();m=p.locator('#main').bounding_box();y0=max(k['y'],m['y'])+60;p.click('.pc0 >> nth=2');stroke((k['x']+k['width']*.2,y0),(k['x']+k['width']*.6,y0+40))
+        p.click('#psave');p.check(f'input[value={mode}]');p.check('input[value=ink]');p.click('#psgo');p.wait_for_selector('#fdown',state='visible')
+        with p.expect_download()as d:p.click('#fdown')
+        o=f'out_ink_{mode}.pdf';d.value.save_as(o);p.click('#fx');from pypdf import PdfReader;R=PdfReader(o);g=red(o,1,0);ok(f'필기한 쪽만 {mode}',len(R.pages)==1 and 'page 2'in R.pages[0].extract_text()and g and abs(g[0]-.2)<.012 and abs(g[2]-(y0-k['y'])/k['height'])<.012,(len(R.pages),g));p.click('#pclose')
     opn('lock.pdf');p.evaluate("document.querySelector('#pen').click()");p.wait_for_timeout(300);ok('막힌 PDF 안내',not p.is_visible('#penbar')and'막아'in p.inner_text('#msg'))
     # PC
     c2=b.new_context(viewport={'width':1280,'height':800},locale='en-US');c2.route(lambda u:'127.0.0.1' not in u and u.startswith('http'),lambda r:r.abort());p2=c2.new_page();p2.on('pageerror',lambda e:bad.append(str(e))or print('ERR',e));p2.goto(U);p2.wait_for_selector('#pen',state='attached');p2.set_input_files('#file','n.pdf');p2.wait_for_selector('.pg canvas');p2.click('#pen');p2.wait_for_timeout(300)

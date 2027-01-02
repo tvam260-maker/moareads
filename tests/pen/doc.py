@@ -53,16 +53,33 @@ with sync_playwright() as pw:
     with zipfile.ZipFile('long.hwpx','w')as o:
         for i in x.infolist():o.writestr(i,n0.replace('</hs:sec>',''.join(q%(1,f'{k}쪽의 첫 줄')+(q%(0,'사람의 지각과 판단을 다루는 긴 문단입니다. '*8))*6 for k in range(2,103))+'</hs:sec>')if i.filename=='Contents/section0.xml'else x.read(i.filename))
     p=new();opn(p,'long.hwpx');N=p.evaluate("moaPen.P.length");ok('102쪽 문서',N==102,N);pen(p);e=draw(p,1,.2,.6,150)
-    p.click('#psave');p.click('#psgo');t=time.time();p.wait_for_function("/ 40\\/|… 40\\//.test(psmsg.textContent)",timeout=120000);t40=time.time()-t;p.reload();p.wait_for_selector('#jobbox:not([hidden])');p.wait_for_timeout(300)
-    j=p.inner_text('#jobbox');ok('첫 화면에 만들던 PDF',('39쪽'in j or'40쪽'in j)and'102쪽'in j,j);p.screenshot(path='d_job.png')
-    p.evaluate("window.T0=[];new MutationObserver(()=>T0.push(psmsg.textContent)).observe(document.querySelector('#psmsg'),{childList:true,characterData:true,subtree:true})");t=time.time();p.click('#jobgo');p.wait_for_function("/102\\/102/.test(T0.join())||/… 45\\//.test(T0.join())",timeout=120000);t45=time.time()-t
+    p.click('#psave');p.click('#psgo');t=time.time();p.context.new_cdp_session(p).send('Emulation.setCPUThrottlingRate',{'rate':6});p.wait_for_function("+(/(\\d+)\\/102/.exec(psmsg.textContent)||[])[1]>=40",timeout=120000);t40=time.time()-t;p.reload();p.wait_for_selector('#jobbox:not([hidden])');p.wait_for_timeout(300)
+    j=p.inner_text('#jobbox');ok('첫 화면에 만들던 PDF',int(j.split('가운데 ')[1].split('쪽')[0])>=35 and'102쪽'in j,j);p.screenshot(path='d_job.png')
+    p.evaluate("window.T0=[];new MutationObserver(()=>T0.push(psmsg.textContent)).observe(document.querySelector('#psmsg'),{childList:true,characterData:true,subtree:true})");t=time.time();p.click('#jobgo');p.wait_for_function("T0.some(t=>+(/(\\d+)\\/102/.exec(t)||[])[1]>=45)",timeout=120000);t45=time.time()-t
     p.wait_for_selector('#fdown',state='visible',timeout=200000);tt=time.time()-t;print('   40쪽까지 %.1f초, 이어서 45쪽까지 %.1f초, 끝까지 %.1f초'%(t40,t45,tt))
     with p.expect_download()as dd:p.click('#fdown')
     dd.value.save_as('d_long.pdf');d=P.PdfDocument('d_long.pdf');im=d[0].render(scale=2).to_pil();g=red(im);R=im.height/im.width;ok('이어 만든 파일의 쪽수와 필기 자리',len(d)==102 and g and abs(g[0]-.2)<.01 and abs(g[2]-e[2]/R)<.01,(len(d),g,os.path.getsize('d_long.pdf')))
     dk=[(np.asarray(d[i].render(scale=.5).to_pil().convert('L'))<160).sum()for i in range(102)];ok('빈 쪽 없음',min(dk[1:])>50,min(dk[1:]))
     p.click('#fx');p.wait_for_timeout(300);p.click('#pclose');p.evaluate("home.click()");p.wait_for_timeout(300);ok('저장하면 중간 결과를 지움',not p.is_visible('#jobbox'))
     # 만드는 도중에 닫기를 눌러도 이어진다
-    p.set_input_files('#file','long.hwpx');p.wait_for_selector('.pg');p.wait_for_timeout(800);pen(p);p.click('#psave');p.click('#psgo');p.wait_for_function("/… 12\\//.test(psmsg.textContent)",timeout=60000);p.click('#psx');p.wait_for_timeout(500);p.click('#pclose');p.evaluate("home.click()");p.wait_for_selector('#jobbox:not([hidden])');p.click('#jobno');p.wait_for_timeout(300);ok('버리기',not p.is_visible('#jobbox'))
+    p.set_input_files('#file','long.hwpx');p.wait_for_selector('.pg');p.wait_for_timeout(800);pen(p);p.click('#psave');p.click('#psgo');p.wait_for_function("+(/(\\d+)\\/102/.exec(psmsg.textContent)||[])[1]>=12",timeout=60000);p.click('#psx');p.wait_for_timeout(500);p.click('#pclose');p.evaluate("home.click()");p.wait_for_selector('#jobbox:not([hidden])');p.click('#jobno');p.wait_for_timeout(300);ok('버리기',not p.is_visible('#jobbox'))
+    # 보이지 않는 글자만 있는 쪽이 있어도 멈추지 않는다(2027-01-02 이용자: 102쪽 문서가 70쪽을 넘긴 뒤 실패)
+    def go(p,o,which=None,fail=None):
+        p.click('#psave');p.wait_for_selector('#pensave[open]')
+        if which:p.check(f'input[value={which}]')
+        if which:p.screenshot(path='d_which.png')
+        p.click('#psgo');p.wait_for_selector('#fdown',state='visible',timeout=200000);nm=p.input_value('#fname')
+        with p.expect_download()as dd:p.click('#fdown')
+        dd.value.save_as(o);p.click('#fx');return P.PdfDocument(o),nm
+    p=new();opn(p,'book.hwpx');p.wait_for_timeout(1500);pen(p);draw(p,1,.2,.6,90);p.evaluate("(e=>{e.value=23;e.dispatchEvent(new Event('change'))})(pg)");p.wait_for_timeout(500);e=draw(p,23,.3,.7,120)
+    t=time.time();d,nm=go(p,'d_book.pdf');print('   그림 든 102쪽 %.1f초, %.1fMB'%(time.time()-t,os.path.getsize('d_book.pdf')/1e6));ok('빈 쪽이 섞여도 102쪽',len(d)==102 and nm.endswith('_필기'),(len(d),nm))
+    d[23].render(scale=1).to_pil().save('d_book24.png');t=time.time();d2,nm=go(p,'d_ink.pdf','ink');g=red(d2[1].render(scale=2).to_pil());R=d2[1].get_height()/d2[1].get_width();ok('필기한 쪽만(한글)',len(d2)==2 and nm.endswith('_필기한 쪽')and abs(g[0]-.3)<.01 and abs(g[2]-e[2]/R)<.01,(len(d2),nm,g,e[2]/R,os.path.getsize('d_ink.pdf')))
+    a1=np.asarray(d[22].render(scale=1).to_pil().convert('L')).astype(int);a2=np.asarray(d2[1].render(scale=1).to_pil().convert('L')).astype(int);ok('두 파일의 같은 쪽이 같은 모양',a1.shape==a2.shape and abs(a1-a2).mean()<4,abs(a1-a2).mean())
+    # 한 쪽을 끝내 못 그리면 몇 쪽에서 왜 멈췄는지 알리고, 다시 누르면 이어진다
+    p.evaluate("()=>{window.XS=XMLSerializer.prototype.serializeToString;XMLSerializer.prototype.serializeToString=function(n){if(n.textContent.includes('50쪽의 첫 줄'))throw Error('시험용 실패');return XS.call(this,n)}}");p.click('#psave');p.click('#psgo');p.wait_for_function("/50쪽에서 멈췄습니다.*시험용 실패/.test(psmsg.textContent)",timeout=60000);ok('멈춘 쪽과 이유를 알림',True,p.inner_text('#psmsg'));p.screenshot(path='d_fail.png')
+    p.evaluate("()=>{XMLSerializer.prototype.serializeToString=XS}");p.click('#psgo');p.wait_for_selector('#fdown',state='visible',timeout=100000);ok('다시 누르면 끝까지 만듦',True);p.click('#fx')
+    # 일꾼을 쓸 수 없는 브라우저
+    p=new();p.add_init_script("const W=window.Worker;window.Worker=function(u,o){if(String(u).startsWith('blob:')&&!window.LIBW)throw Error('no');return new W(u,o)}");p.reload();p.wait_for_timeout(500);opn(p,T+'a.hwpx');pen(p);draw(p,1,.2,.6,90);d,nm=go(p,'d_nw.pdf');ok('일꾼 없이도 만듦',len(d)==1)
     # 다른 앱으로 옮겨 화면이 가려진 동안(그리기 신호가 오지 않는 것을 흉내 낸다)에도 멈추지 않는다
     p=new();p.add_init_script("window.RAF0=requestAnimationFrame;window.requestAnimationFrame=f=>window.HID?0:RAF0(f)");p.reload();p.wait_for_timeout(500);opn(p,T+'a.hwpx');pen(p);draw(p,1,.2,.6,90)
     p.evaluate("HID=true;Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));psave.click();setTimeout(()=>psgo.click(),300)");p.wait_for_function("document.querySelector('#fdlg').open",timeout=20000,polling=200);ok('가려져 있어도 끝까지 만듦',True)
