@@ -501,12 +501,12 @@ def pdf(pages):  # pages: 글(줄 목록)이거나 JPEG
     n=len(o);return o+b'xref\n0 %d\n0000000000 65535 f \n'%(len(O)+1)+b''.join(b'%010d 00000 n \n'%x for x in X)+b'trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF'%(len(O)+1,n)
 WORDS='The study of religion begins with the people who live it and the words they use to describe it each day'.split()
 def lines(k,n=12):return[' '.join(WORDS[(i*3+j+k)%len(WORDS)]for j in range(10))+'.'for i in range(n)]
-def badpdf(good,wrong):  # good을 적었는데 유니코드 표가 wrong으로 읽게 하는 PDF. 글꼴을 넣지 않아 pdf.js는 화면에도 wrong을 그린다
+def badpdf(good,wrong,page='',ops=''):  # good을 적었는데 유니코드 표가 wrong으로 읽게 하는 PDF. 글꼴을 넣지 않아 pdf.js는 화면에도 wrong을 그린다
     cs=sorted({c for l in good for c in l});M={}
     for g,w in zip(good,wrong):M.update(zip(g,w))
     tu=('/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange %d beginbfchar\n'%len(cs)+'\n'.join(f'<{ord(c):04X}> <{ord(M[c]):04X}>'for c in cs)+'\nendbfchar endcmap end end').encode()
-    c=b'BT /F 12 Tf 16 TL 70 770 Td '+b' '.join(b'<%s> Tj T*'%l.encode('utf-16-be').hex().encode()for l in good)+b' ET';st=lambda b:b'<</Length %d>>stream\n'%len(b)+b+b'\nendstream'
-    O=[b'<</Type/Catalog/Pages 2 0 R>>',b'<</Type/Pages/Kids[3 0 R]/Count 1>>',b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F 5 0 R>>>>/Contents 4 0 R>>',st(c),b'<</Type/Font/Subtype/Type0/BaseFont/HYSMyeongJo-Medium/Encoding/UniKS-UCS2-H/DescendantFonts[6 0 R]/ToUnicode 7 0 R>>',b'<</Type/Font/Subtype/CIDFontType0/BaseFont/HYSMyeongJo-Medium/CIDSystemInfo<</Registry(Adobe)/Ordering(Korea1)/Supplement 1>>/DW 1000/FontDescriptor 8 0 R>>',st(tu),b'<</Type/FontDescriptor/FontName/HYSMyeongJo-Medium/Flags 6/FontBBox[0 -148 1001 880]/ItalicAngle 0/Ascent 880/Descent -120/CapHeight 880/StemV 80>>']
+    c=b'BT /F 12 Tf 16 TL %s 70 770 Td '%ops.encode()+b' '.join(b'<%s> Tj T*'%l.encode('utf-16-be').hex().encode()for l in good)+b' ET';st=lambda b:b'<</Length %d>>stream\n'%len(b)+b+b'\nendstream'
+    O=[b'<</Type/Catalog/Pages 2 0 R>>',b'<</Type/Pages/Kids[3 0 R]/Count 1>>',b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]%s/Resources<</Font<</F 5 0 R>>>>/Contents 4 0 R>>'%page.encode(),st(c),b'<</Type/Font/Subtype/Type0/BaseFont/HYSMyeongJo-Medium/Encoding/UniKS-UCS2-H/DescendantFonts[6 0 R]/ToUnicode 7 0 R>>',b'<</Type/Font/Subtype/CIDFontType0/BaseFont/HYSMyeongJo-Medium/CIDSystemInfo<</Registry(Adobe)/Ordering(Korea1)/Supplement 1>>/DW 1000/FontDescriptor 8 0 R>>',st(tu),b'<</Type/FontDescriptor/FontName/HYSMyeongJo-Medium/Flags 6/FontBBox[0 -148 1001 880]/ItalicAngle 0/Ascent 880/Descent -120/CapHeight 880/StemV 80>>']
     o=b'%PDF-1.4\n';X=[]
     for i,x in enumerate(O,1):X.append(len(o));o+=b'%d 0 obj'%i+x+b'endobj\n'
     n=len(o);return o+b'xref\n0 %d\n0000000000 65535 f \n'%(len(O)+1)+b''.join(b'%010d 00000 n \n'%x for x in X)+b'trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF'%(len(O)+1,n)
@@ -524,6 +524,21 @@ async def 글자_정보가_잘못된_PDF를_그대로_옮기지_않는다(a):
     # 읽기, 전체 검색, 번역 대조에도 깨진 글자를 주지 않는다. 바른 글은 그대로 둔다
     r=await p.evaluate("""([w,g])=>{const f=s=>badText([{str:s}]);return[f(w),f(g),f('뷁 똠방각하 펲시콜라 '+g),f('The quick brown fox 123'),f('')]}""",[' '.join(wrong),' '.join(good)]);eq(r,[True,False,False,False,False])
     p=await a.new();await a.open(p,('바른글.pdf',badpdf(good,good)));await p.evaluate("document.getElementById('conv').click()");await p.wait_for_timeout(2500);eq(await p.locator('#pdlg[open]').count(),0,'바른 PDF를 의심했다');eq(p.context.err,[])
+@test
+async def 거꾸로_스캔한_쪽의_글자_정보를_쓰지_않는다(a):
+    # 거꾸로 넣고 스캔하면 스캐너가 뒤집힌 글자를 그대로 읽어 엉뚱한 글자를 숨겨 넣고, 쪽은 나중에 180도 돌려 바로 보이게 한다
+    junk=['曷王히 윤 높때 ㅓ 를 |κ 균 [IY요','ㅓ 立罹 곰 |ㅎ 五곡 ㅑ 큘ξ 寺'];good=['관리처분계획의 기준과 분양신청 기간을 정한다','조합은 총회의 의결을 거쳐야 한다']
+    T="moa.all().then(l=>l.map(x=>x.t).join(' '))"
+    for l in('ko-KR','en-US'):
+        p=await a.new(l);await a.open(p,('거꾸로.pdf',badpdf(junk,junk,'/Rotate 180','3 Tr')));eq((await p.evaluate(T)).strip(),'','뒤집힌 글자 정보');eq(await p.evaluate('moa.odd().length'),1)
+        # 글자가 없는 쪽처럼 네모로 칠한다
+        await p.evaluate("document.getElementById('mark').click()");b=await p.locator('.pg').first.bounding_box();x,y=b['x']+80,b['y']+b['height']-70;await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+120,y+5,steps=6);await p.mouse.up();await p.wait_for_timeout(300)
+        eq(await p.evaluate('moaMark.list.map(m=>[!!m.rect,m.q??null])'),[[True,None]],'주목 표시');eq(p.context.err,[])
+    # 바른 것은 그대로 둔다: 바로 스캔한 쪽, 눈에 보이는 글자를 돌려 놓은 쪽, 거꾸로 스캔했지만 글자를 바로 읽어 넣은 쪽
+    for pg,ops in(('','3 Tr'),('/Rotate 180',''),('/Rotate 180','3 Tr -1 0 0 -1 595 842 Tm')):
+        p=await a.new();await a.open(p,('바로.pdf',badpdf(good,good,pg,ops)));t=await p.evaluate(T);assert'분양신청'in t and'의결'in t,(pg,ops,t);eq(await p.evaluate('moa.odd().length'),0);eq(p.context.err,[])
+    # 번역 대조에서도 쓰지 않는다
+    p=await a.new();r=await p.evaluate("async b=>{const R=await import(new URL('pair-read.js',document.baseURI));try{return JSON.stringify(await R.readPdf(new Uint8Array(b).buffer,()=>{},()=>true,'en'))}catch(e){return e.message}}",list(badpdf(junk*6,junk*6,'/Rotate 180','3 Tr')));assert'立罹'not in r and'윤'not in r,r[:200]
 @test
 async def 잘못된_글자를_그림과_견주어_되돌린다(a):
     if not online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json'):return'건너뜀: 외부 부품을 받을 수 없는 곳'
@@ -1126,6 +1141,31 @@ async def 사용법이_그림_설명서를_연다(a):
         await p.wait_for_timeout(300)
     else:raise AssertionError('그림을 보관하지 않았다')
     await p.context.set_offline(True);await p.reload();eq(await p.title(),'모아리즈 그림 설명서');eq(await p.evaluate("async l=>{for(const u of l)if(!(await fetch(u)).ok)return u;return''}",N),'','인터넷 없이')
+@test
+async def 영상처럼_보기(a):
+    if ED:return'건너뜀: 공개판에만 있다'
+    G=U+'guide.html';at="document.getElementById('wd').dataset.i";B='#wd >> button:text-is("%s")';end="document.querySelector('#wc h2')?.textContent==='여기까지입니다'";FAR="{name:'인터넷',lang:'ko-KR',localService:false,voiceURI:'f'}"
+    async def go(v,**k):p=await a.new(init=[v],**k);await p.goto(G);return p
+    # 모든 줄을 차례로 읽고 자막이 말과 같다
+    p=await go(voice(20));await p.evaluate("()=>{const f=speechSynthesis.speak;window.CAP=[];speechSynthesis.speak=u=>{if(u.volume)CAP.push([u.text,document.getElementById('wt').textContent]);f.call(speechSynthesis,u)};const t=setTimeout;window.setTimeout=(g,m,...x)=>t(g,m>200&&m<1000?m/20:m,...x)}")
+    await p.click('.vw.big');await p.wait_for_function(end,timeout=90000);r=await p.evaluate("[CAP.length,WATCH.reduce((n,c)=>n+1+c.shots.reduce((m,s)=>m+s.steps.length,0),0),CAP.filter(x=>x[1]&&x[1]!==x[0]).length]");eq(r[0],r[1],'읽은 줄');eq(r[2],0,'자막');eq(p.context.err,[])
+    # 느린 음성이면 기다린다. 멈춤, 다음, 장 고르기, 뒤로 가기
+    p=await go(voice(60000));await p.click('.vw.big');await p.wait_for_timeout(9000);eq(await p.evaluate(at),'0','말이 끝나기 전에 넘어갔다');await p.click(B%'멈춤');eq(await p.evaluate('speechSynthesis.speaking'),False);await p.click(B%'다음');eq(await p.evaluate(at),'1');eq(await p.inner_text('#wk .pl'),'재생')
+    await p.click(B%'장 고르기');eq(await p.locator('#wc .ls button').count(),17);await p.click('#wc .ls >> text=텍스트 찍기');eq(await p.inner_text('#wh b'),'텍스트 찍기');await p.go_back();eq([await p.is_visible('#wd'),p.url.split('/')[-1]],[False,'guide.html'],'뒤로 가기');eq(await p.evaluate('speechSynthesis.speaking'),False)
+    await p.click('#mark .vw');eq(await p.inner_text('#wh b'),'주목 표시와 메모');await p.click(B%'닫기');await p.wait_for_timeout(200);eq([await p.is_visible('#wd'),p.url.split('/')[-1]],[False,'guide.html'],'닫기')
+    # 인터넷 음성은 허락한 뒤에만 쓴다
+    p=await go(voice(60000,FAR));await p.click('.vw.big');await p.wait_for_selector('#wm button');eq(await p.evaluate('SAID'),[],'묻지 않고 인터넷 음성을 불렀다');await p.click('#wm button');await p.wait_for_function('SAID.length');eq(await p.evaluate('SAID[0][0]'),'f')
+    p=await go(voice(60000,FAR.replace(",voiceURI:'f'",'')));await p.click('.vw.big');await p.wait_for_selector('#wm button');eq(await p.evaluate('SAID'),[],'이름 없는 음성을 고른 것으로 알았다')
+    # 음성이 없거나 앱 속 화면이면 자막으로 간다
+    for v,k,w in((voice(50,EN),{},'자막으로'),(voice(50),{'user_agent':'Mozilla/5.0 (Linux; Android 15; SM-S928N; wv) AppleWebKit/537.36 Version/4.0 Chrome/140.0 Mobile Safari/537.36'},'크롬에서')):
+        p=await go(v,**k);await p.click('.vw.big');await p.wait_for_selector('#wm:not([hidden])');assert w in await p.inner_text('#wm');eq(await p.evaluate('SAID'),[]);await p.wait_for_function(at+"!=='0'",timeout=15000);eq(p.context.err,[])
+    # 그림이 모두 있고, 강조한 곳이 그림과 화면을 벗어나지 않는다
+    for w,h in((360,640),(1100,700)):
+        p=await go(voice(60000),w=w,h=h);await p.add_style_tag(content='#wd *{transition:none!important}');await p.click('.vw.big');await p.click(B%'멈춤')
+        eq(await p.evaluate('''async()=>{const bad=[],W=document.getElementById('wd'),nx=[...W.querySelectorAll('#wk>button')].find(b=>b.textContent==='다음');for(const s of WATCH.flatMap(c=>c.shots)){const i=new Image;i.src=s.img;try{await i.decode();if(Math.abs(i.naturalWidth/i.naturalHeight-s.w/s.h)>.005)bad.push('비율 '+s.img)}catch{bad.push(s.img)}for(const x of s.steps)if(x.box&&(x.box[0]<0||x.box[1]<0||x.box[0]+x.box[2]>s.w||x.box[1]+x.box[3]>s.h))bad.push('자리 '+s.img)}
+          for(;;){const r=W.querySelector('.wi.on .wr.on'),s=document.getElementById('ws').getBoundingClientRect();if(r){const a=r.getBoundingClientRect();if(a.left<s.left-1||a.right>s.right+1||a.top<s.top-1||a.bottom>s.bottom+1)bad.push('화면 밖 '+W.dataset.i)}const c=document.getElementById('wt');if(c.scrollWidth>c.clientWidth+1)bad.push('자막 '+W.dataset.i);const n=W.dataset.i;nx.click();if(W.dataset.i===n)return bad}}'''),[],f'{w}x{h}')
+    # 인터넷 없이도 된다
+    p=await a.new(sw='allow',init=[voice(60000)]);await p.wait_for_function('navigator.serviceWorker.controller',timeout=60000);await p.goto(G);await p.context.set_offline(True);await p.reload();await p.click('.vw.big');await p.wait_for_function('SAID.length')
 @test
 async def 압축하지_않은_묶음을_PDF로_보지_않는다(a):
     # 압축하지 않고 묶으면 첫 파일의 "%PDF-"가 앞쪽에 그대로 보인다

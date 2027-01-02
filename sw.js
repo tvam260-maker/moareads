@@ -1,6 +1,6 @@
 // 파일을 고쳐 올릴 때마다 아래 VERSION을 바꾸면 이용자의 앱이 다음 실행 때 새로 받는다
-const VERSION='6f552589b7',CACHE='app-'+VERSION,LATER='later';
-const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "unmix.js", "book.js", "boot.js", "parts.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js", "wmemo.js", "upd.js", "aloud.js", "pairbox.js", "zipbox.js", "savedir.js", "wait.js", "lzh.js", "shot.js", "guard.js", "flat.js", "pair.html", "guide.html", "privacy.html", "pair.js", "pair-read.js", "pair-align.js", "pair-lex.js", "pair-ai.js"];
+const VERSION='45d29e6cee',CACHE='app-'+VERSION,LATER='later';
+const CORE=["./", "manifest.webmanifest", "app.js", "pwa.js", "parser.js", "xlsx.js", "pptx.js", "epub.js", "web.js", "sub.js", "emb.js", "aud.js", "icons/icon-192.png", "lib/pdf.min.js", "lib/pdf.worker.min.js", "lib/jszip.min.js", "lib/pako.min.js", "lib/cmaps-ko.json", "lib/fonts.json", "lib/manual.json", "wide.html", "edit.js", "cut.js", "conv.js", "p2d.js", "unmix.js", "book.js", "boot.js", "parts.js", "load.js", "side.js", "rec.js", "rec.html", "manifest-en.webmanifest", "lib/manual-en.json", "en/app.js", "en/aud.js", "en/book.js", "en/conv.js", "en/cut.js", "en/edit.js", "en/emb.js", "en/epub.js", "en/p2d.js", "en/parser.js", "en/pptx.js", "en/pwa.js", "en/sub.js", "en/ui.js", "en/web.js", "en/xlsx.js", "move.js", "en/move.js", "asr.js", "asr-w.js", "en/asr.js", "qcopy.js", "shelf.js", "marks.js", "wmemo.js", "upd.js", "aloud.js", "pairbox.js", "zipbox.js", "savedir.js", "wait.js", "lzh.js", "shot.js", "guard.js", "flat.js", "pair.html", "guide.html", "watch.js", "watch-data.js", "privacy.html", "pair.js", "pair-read.js", "pair-align.js", "pair-lex.js", "pair-ai.js"];
 // 처음 쓸 때 받는 이 앱의 파일과 지문. tests/check.py --fix가 적는다
 const LIB={'icons/apple-180.png':'v/+Us43pMTlch8FpFHa6EKuI7uyGT7wWc8QngRa1ZDc=',
 'icons/icon-512.png':'reMRSfPuOuG24WPuPhcE14PutIj7SC5u47iwaLy3Tl4=',
@@ -20,11 +20,11 @@ const LIB={'icons/apple-180.png':'v/+Us43pMTlch8FpFHa6EKuI7uyGT7wWc8QngRa1ZDc=',
 'lib/guide/edit-2.webp':'Tf+X1GzQmhPYuAh4IRFkCM7kkpjIuVV4F+Yg6MgYCEg=',
 'lib/guide/edit-3.webp':'Cz4HDFT89fJKzET8pCixrdK0wKgmcX+vr0xJl+SDAgc=',
 'lib/guide/find-1.webp':'NgTD5zAYKkrKHoEpSDsfOI31wz9zS5Ol7Jk+y8tiJy8=',
-'lib/guide/hero.webp':'UasHTc87PlIGuag2+xIoT1p4e4Ul4mv3wjFQuyfDtVs=',
-'lib/guide/home.webp':'rFHCN8RHJBP9W/e31zPyo1bnHOxmiBb0q7NElo1Agrs=',
+'lib/guide/hero.webp':'N09azOghqfEWSC/xuK1GVGFey0tR6IxTnaHNuWUWq6A=',
+'lib/guide/home.webp':'O7aL/jmN1Vq9O5ug/IMYzowp/POgOooxs0EzUob5lyY=',
 'lib/guide/info.webp':'cyKr2Aaa6NSFgxrT+plbEA8PSbxvar1c9cg6rPMQMkM=',
 'lib/guide/keep-1.webp':'AVhaq3kUl/gLPUjzqb/ness9KIh1jEqbegkQ4AaFFd0=',
-'lib/guide/keep-2.webp':'zyWicpr7k8eqNEqqY91+r+pm8W+BZJC4V4gZvFV174E=',
+'lib/guide/keep-2.webp':'Ohk0xzpI+Yb4zvF6Fj9DVXfLuCR9f+WzxJG+boLCzDY=',
 'lib/guide/keep-3.webp':'0xHa9a3cB/YgP2FWytsRBCncHcaIY+Bh2NpAYwpzxHc=',
 'lib/guide/mark-1.webp':'sURPlUDkj3z0J/+YinrTBlVGLz2aDhJfXen+VwD3TZ4=',
 'lib/guide/mark-2.webp':'EQfp6ftGVlgU1ochWkHjCri5cPZ/CevhVZUnqX4htaA=',
@@ -41,7 +41,7 @@ const LIB={'icons/apple-180.png':'v/+Us43pMTlch8FpFHa6EKuI7uyGT7wWc8QngRa1ZDc=',
 'lib/guide/pair-1.webp':'eoj5Pd2ZqD02L6J2kMjgoshHhueg8KLXv53z8VC+6b8=',
 'lib/guide/pair-2.webp':'87RMdlS22HGYiN9uqMUu0E22WYvGXXhMBk39KM1D9ww=',
 'lib/guide/pair-3.webp':'oQIb+5N+HzOpd1NrPSpbtN+oNMDXzWi3FGsXp9kmdvc=',
-'lib/guide/pc.webp':'9UIOm49hcmeN6EUukFkHEssQCKR1LYNTF7zxPzWnpV0=',
+'lib/guide/pc.webp':'4Uv73TqQOYRtFJX63o3k88FUtcse8nuCE8125x7zJeA=',
 'lib/guide/shot-1.webp':'40A9nkxYeOQl5xUOT2OYZsu9U64A51J3sV5eeD6E/aI=',
 'lib/guide/shot-2.webp':'0ESSoEXX4Gv87JMOnURwI9zGK7C+TfRHFR/aNvUvznQ=',
 'lib/guide/shot-3.webp':'ntwMqbvMQUBvRZblQdXokIDXXu1wlgB5WiVWPDwbfvU=',

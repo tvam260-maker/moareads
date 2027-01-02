@@ -157,6 +157,7 @@ function layout(){
 /* ---------- 글자 추출과 문단 복원 ---------- */
 const content=p=>p.tc??=p.page.getTextContent().then(async t=>{
   if(badText(t.items)){p.odd=true;for(const i of t.items)if(i.str){i.raw=i.str;i.str=''}} // 틀린 글자는 비워서 스캔한 쪽처럼 다룬다
+  else if(await flipText(p.page,t.items,(await lib()).OPS).catch(e=>console.error(e))){p.odd=true;for(const i of t.items)if(i.str)i.str=''} // 거꾸로 스캔한 쪽: 견줄 것이 없어 raw를 남기지 않는다
   if(t.items.some(i=>/[\ue000-\uf8ff]/.test(i.str||'')))try{await unhide(p,t)}catch(e){console.error(e)}
   p.its=t.items.filter(i=>i.str!==undefined);return t});
 // 글자 정보가 없는 기호(『』 등)가 있는 PDF: 처음 몇 쪽에서 생김새를 익힌 뒤 나머지 쪽은 앞뒤 글자를 보고 바꾼다

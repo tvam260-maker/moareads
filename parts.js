@@ -24,6 +24,13 @@ g.PARTW='const partIn='+(async(u,h,strict)=>{let r;try{r=await fetch(u)}catch(x)
 if(typeof document!=='undefined'&&document.currentScript&&HTMLScriptElement.supports?.('importmap')){const s=document.createElement('script');s.type='importmap';s.textContent=JSON.stringify({imports:{},integrity:Object.fromEntries(Object.entries(H).filter(([k])=>k.startsWith('@audio')).map(([k,v])=>[N+k,'sha256-'+v]))});document.currentScript.after(s)}
 // 꺼낸 글자가 화면의 글자와 다른 PDF를 가린다. 글꼴의 유니코드 표가 잘못되면 '서울'이 '벧쀨'처럼 나온다. 우리말 글은 거의 모두 상용 한글 2,350자(KS X 1001)로 적으므로, 그 밖의 글자가 넷에 하나를 넘으면 믿지 않는다
 let KS;g.badText=items=>{let n=0,r=0;for(const i of items)for(const c of i.str||'')if(c>='가'&&c<='힣'){n++;if(!KS){const b=[];for(let a=0xb0;a<0xc9;a++)for(let z=0xa1;z<0xff;z++)b.push(a,z);KS=new Set(new TextDecoder('euc-kr').decode(new Uint8Array(b)))}if(!KS.has(c))r++}return r>=8&&r>n*.25};
+// 거꾸로 넣고 스캔한 쪽을 가린다. 스캐너가 뒤집힌 글자를 그대로 읽어 숨겨 넣으면 쪽을 180도 돌려 바로 보이게 해도 글자는 엉뚱하다. 보이는 방향에서 글자가 거의 모두 거꾸로이고, 그 글자가 화면에 그려지지 않는 숨은 글자일 때만 그렇다고 본다
+// 눈에 보이는 글자를 돌려 놓은 쪽은 숨은 글자가 아니므로 그대로 둔다. 그리는 명령은 거꾸로인 쪽에서만 읽는다
+g.flipText=async(page,items,X)=>{
+  const v=page.getViewport({scale:1}).transform;let n=0,r=0;for(const i of items){const k=(i.str||'').trim().length,t=i.transform;if(!k||!t)continue;n+=k;const x=v[0]*t[0]+v[2]*t[1],y=v[1]*t[0]+v[3]*t[1];if(x<0&&Math.abs(y)<-x*.2)r+=k}
+  if(!r||r<n*.8)return false;const o=await page.getOperatorList(),S=[];let m=0,hid=0,all=0;
+  o.fnArray.forEach((f,k)=>{const a=o.argsArray[k];if(f===X.save||f===X.paintFormXObjectBegin)S.push(m);else if(f===X.restore||f===X.paintFormXObjectEnd)m=S.pop()??m;else if(f===X.setTextRenderingMode)m=a[0];else if(f===X.showText||f===X.showSpacedText){const q=a[0]?.length||0;all+=q;if(m===3)hid+=q}});
+  return hid>0&&hid>=all*.8};
 // 오래 걸리는 일을 하는 동안 화면을 떠나도 멈추지 않게 한다. moaStay.begin() → 끝낼 때 부를 함수, moaStay.rest() → 잠깐 쉬기
 // 화면이 가려지면 브라우저는 requestAnimationFrame을 부르지 않아 pdf.js의 쪽 그리기가 멈추고, setTimeout은 1초나 1분에 한 번으로 늦어진다. 일하는 동안만 그 둘을 메시지로 대신한다
 // 폰이 앱을 재우거나 끄는 것은 막지 못한다

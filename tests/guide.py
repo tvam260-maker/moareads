@@ -6,6 +6,7 @@ import asyncio,io,re,sys,json,zipfile,pathlib,tempfile,threading,subprocess,func
 from playwright.async_api import async_playwright
 from PIL import Image
 R=pathlib.Path(__file__).resolve().parent.parent;OUT=R/'lib/guide';T=pathlib.Path(tempfile.mkdtemp());SC=[]
+BOX=R/'tests/guide.json';BX=json.loads(BOX.read_text(encoding='utf-8'))  # 번호를 그린 자리. tests/watch.py가 쓴다
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
 SV=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=str(R)));threading.Thread(target=SV.serve_forever,daemon=True).start();U=f'http://localhost:{SV.server_port}/'
@@ -73,7 +74,7 @@ class G:
         for n,q in marks:
             q=q if isinstance(q,(list,tuple))else[q];B=[await(x if not isinstance(x,str)else(f or s.p).locator(x).first).bounding_box()for x in q];assert all(B),(name,q,B)
             x,y=min(b['x']for b in B),min(b['y']for b in B);L.append([n,max(x,2),y,min(max(b['x']+b['width']for b in B),s.w-2)-max(x,2),max(b['y']+b['height']for b in B)-y])
-        await s.p.evaluate(DRAW,L);b=await s.p.screenshot(clip={'x':0,'y':top,'width':s.w,'height':(clip or s.h)-top});await s.p.evaluate("document.getElementById('gm').remove()")
+        BX[name]={'w':s.w,'h':(clip or s.h)-top,'m':[[m[0]]+[round(v)for v in m[1:]]for m in L]};BOX.write_text(json.dumps(BX).replace('}, "','},\n"')+'\n',encoding='utf-8');await s.p.evaluate(DRAW,L);b=await s.p.screenshot(clip={'x':0,'y':top,'width':s.w,'height':(clip or s.h)-top});await s.p.evaluate("document.getElementById('gm').remove()")
         OUT.mkdir(exist_ok=True);im=Image.open(io.BytesIO(b)).convert('RGB');im.save(OUT/(name+'.webp'),'WEBP',quality=74,method=6);assert not s.err,(name,s.err);print('○',name,im.size,flush=True)
 
 # ---- 장면

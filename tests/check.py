@@ -1,7 +1,9 @@
 """코드끼리 어긋난 곳을 찾는다(브라우저 없이). python3 tests/check.py  /  python3 tests/check.py --fix 는 sw.js의 판 번호와 앱 안 사용법을 맞춘다"""
 import re,sys,json,hashlib,pathlib,subprocess
 R=pathlib.Path(__file__).resolve().parent.parent;bad=[];rd=lambda p:(R/p).read_text(encoding='utf-8')
+sys.path.insert(0,str(R/'tests'));import watch
 if'--fix'in sys.argv:
+    (R/'watch-data.js').write_text(watch.OUT,encoding='utf-8')
     for a,b in(('README.md','lib/manual.json'),('README.en.md','lib/manual-en.json')):
         end='\n'if rd(b).endswith('\n')else'';(R/b).write_text(json.dumps({'md':rd(a)},ensure_ascii=False)+end,encoding='utf-8')
 # 0. 콘텐츠 보안 정책: 여기에만 적고 --fix로 네 화면에 넣는다. 문서를 거르는 일이 뚫려도 정해진 곳 밖으로 나가지 못하게 하는 둘째 방어선이다(설계 61)
@@ -113,6 +115,10 @@ for p in src:
 # 개발기록.md에 판마다의 기록이 다 찼다
 sys.path.insert(0,str(R));import release
 bad+=release.gaps()
+# 영상처럼 보기: 대본과 자리에서 만든 것이 그대로이고, 그림 설명서의 장마다 단추와 대본이 있다(설계 68)
+if rd('watch-data.js')!=watch.OUT:bad.append('watch-data.js가 tests/watch.txt나 tests/guide.json과 다릅니다. python3 tests/check.py --fix')
+_g=rd('guide.html');_a=[x for x in re.findall(r'<section class="ch" id="(\w+)">',_g)if x!='end'];_b=[x for x in re.findall(r'data-watch="(\w*)"',_g)if x];_c=[c['id']for c in watch.W]
+if not _a==_b==_c:bad.append('그림 설명서의 장, 영상처럼 보기의 단추, tests/watch.txt의 장이 서로 다릅니다')
 # 5. 문법
 import shutil,tempfile
 if shutil.which('node'):
