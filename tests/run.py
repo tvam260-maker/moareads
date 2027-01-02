@@ -501,12 +501,12 @@ def pdf(pages):  # pages: 글(줄 목록)이거나 JPEG
     n=len(o);return o+b'xref\n0 %d\n0000000000 65535 f \n'%(len(O)+1)+b''.join(b'%010d 00000 n \n'%x for x in X)+b'trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF'%(len(O)+1,n)
 WORDS='The study of religion begins with the people who live it and the words they use to describe it each day'.split()
 def lines(k,n=12):return[' '.join(WORDS[(i*3+j+k)%len(WORDS)]for j in range(10))+'.'for i in range(n)]
-def badpdf(good,wrong):  # good을 적었는데 유니코드 표가 wrong으로 읽게 하는 PDF. 글꼴을 넣지 않아 pdf.js는 화면에도 wrong을 그린다
+def badpdf(good,wrong,page='',ops=''):  # good을 적었는데 유니코드 표가 wrong으로 읽게 하는 PDF. 글꼴을 넣지 않아 pdf.js는 화면에도 wrong을 그린다
     cs=sorted({c for l in good for c in l});M={}
     for g,w in zip(good,wrong):M.update(zip(g,w))
     tu=('/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange %d beginbfchar\n'%len(cs)+'\n'.join(f'<{ord(c):04X}> <{ord(M[c]):04X}>'for c in cs)+'\nendbfchar endcmap end end').encode()
-    c=b'BT /F 12 Tf 16 TL 70 770 Td '+b' '.join(b'<%s> Tj T*'%l.encode('utf-16-be').hex().encode()for l in good)+b' ET';st=lambda b:b'<</Length %d>>stream\n'%len(b)+b+b'\nendstream'
-    O=[b'<</Type/Catalog/Pages 2 0 R>>',b'<</Type/Pages/Kids[3 0 R]/Count 1>>',b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F 5 0 R>>>>/Contents 4 0 R>>',st(c),b'<</Type/Font/Subtype/Type0/BaseFont/HYSMyeongJo-Medium/Encoding/UniKS-UCS2-H/DescendantFonts[6 0 R]/ToUnicode 7 0 R>>',b'<</Type/Font/Subtype/CIDFontType0/BaseFont/HYSMyeongJo-Medium/CIDSystemInfo<</Registry(Adobe)/Ordering(Korea1)/Supplement 1>>/DW 1000/FontDescriptor 8 0 R>>',st(tu),b'<</Type/FontDescriptor/FontName/HYSMyeongJo-Medium/Flags 6/FontBBox[0 -148 1001 880]/ItalicAngle 0/Ascent 880/Descent -120/CapHeight 880/StemV 80>>']
+    c=b'BT /F 12 Tf 16 TL %s 70 770 Td '%ops.encode()+b' '.join(b'<%s> Tj T*'%l.encode('utf-16-be').hex().encode()for l in good)+b' ET';st=lambda b:b'<</Length %d>>stream\n'%len(b)+b+b'\nendstream'
+    O=[b'<</Type/Catalog/Pages 2 0 R>>',b'<</Type/Pages/Kids[3 0 R]/Count 1>>',b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]%s/Resources<</Font<</F 5 0 R>>>>/Contents 4 0 R>>'%page.encode(),st(c),b'<</Type/Font/Subtype/Type0/BaseFont/HYSMyeongJo-Medium/Encoding/UniKS-UCS2-H/DescendantFonts[6 0 R]/ToUnicode 7 0 R>>',b'<</Type/Font/Subtype/CIDFontType0/BaseFont/HYSMyeongJo-Medium/CIDSystemInfo<</Registry(Adobe)/Ordering(Korea1)/Supplement 1>>/DW 1000/FontDescriptor 8 0 R>>',st(tu),b'<</Type/FontDescriptor/FontName/HYSMyeongJo-Medium/Flags 6/FontBBox[0 -148 1001 880]/ItalicAngle 0/Ascent 880/Descent -120/CapHeight 880/StemV 80>>']
     o=b'%PDF-1.4\n';X=[]
     for i,x in enumerate(O,1):X.append(len(o));o+=b'%d 0 obj'%i+x+b'endobj\n'
     n=len(o);return o+b'xref\n0 %d\n0000000000 65535 f \n'%(len(O)+1)+b''.join(b'%010d 00000 n \n'%x for x in X)+b'trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF'%(len(O)+1,n)
@@ -524,6 +524,21 @@ async def 글자_정보가_잘못된_PDF를_그대로_옮기지_않는다(a):
     # 읽기, 전체 검색, 번역 대조에도 깨진 글자를 주지 않는다. 바른 글은 그대로 둔다
     r=await p.evaluate("""([w,g])=>{const f=s=>badText([{str:s}]);return[f(w),f(g),f('뷁 똠방각하 펲시콜라 '+g),f('The quick brown fox 123'),f('')]}""",[' '.join(wrong),' '.join(good)]);eq(r,[True,False,False,False,False])
     p=await a.new();await a.open(p,('바른글.pdf',badpdf(good,good)));await p.evaluate("document.getElementById('conv').click()");await p.wait_for_timeout(2500);eq(await p.locator('#pdlg[open]').count(),0,'바른 PDF를 의심했다');eq(p.context.err,[])
+@test
+async def 거꾸로_스캔한_쪽의_글자_정보를_쓰지_않는다(a):
+    # 거꾸로 넣고 스캔하면 스캐너가 뒤집힌 글자를 그대로 읽어 엉뚱한 글자를 숨겨 넣고, 쪽은 나중에 180도 돌려 바로 보이게 한다
+    junk=['曷王히 윤 높때 ㅓ 를 |κ 균 [IY요','ㅓ 立罹 곰 |ㅎ 五곡 ㅑ 큘ξ 寺'];good=['관리처분계획의 기준과 분양신청 기간을 정한다','조합은 총회의 의결을 거쳐야 한다']
+    T="moa.all().then(l=>l.map(x=>x.t).join(' '))"
+    for l in('ko-KR','en-US'):
+        p=await a.new(l);await a.open(p,('거꾸로.pdf',badpdf(junk,junk,'/Rotate 180','3 Tr')));eq((await p.evaluate(T)).strip(),'','뒤집힌 글자 정보');eq(await p.evaluate('moa.odd().length'),1)
+        # 글자가 없는 쪽처럼 네모로 칠한다
+        await p.evaluate("document.getElementById('mark').click()");b=await p.locator('.pg').first.bounding_box();x,y=b['x']+80,b['y']+b['height']-70;await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+120,y+5,steps=6);await p.mouse.up();await p.wait_for_timeout(300)
+        eq(await p.evaluate('moaMark.list.map(m=>[!!m.rect,m.q??null])'),[[True,None]],'주목 표시');eq(p.context.err,[])
+    # 바른 것은 그대로 둔다: 바로 스캔한 쪽, 눈에 보이는 글자를 돌려 놓은 쪽, 거꾸로 스캔했지만 글자를 바로 읽어 넣은 쪽
+    for pg,ops in(('','3 Tr'),('/Rotate 180',''),('/Rotate 180','3 Tr -1 0 0 -1 595 842 Tm')):
+        p=await a.new();await a.open(p,('바로.pdf',badpdf(good,good,pg,ops)));t=await p.evaluate(T);assert'분양신청'in t and'의결'in t,(pg,ops,t);eq(await p.evaluate('moa.odd().length'),0);eq(p.context.err,[])
+    # 번역 대조에서도 쓰지 않는다
+    p=await a.new();r=await p.evaluate("async b=>{const R=await import(new URL('pair-read.js',document.baseURI));try{return JSON.stringify(await R.readPdf(new Uint8Array(b).buffer,()=>{},()=>true,'en'))}catch(e){return e.message}}",list(badpdf(junk*6,junk*6,'/Rotate 180','3 Tr')));assert'立罹'not in r and'윤'not in r,r[:200]
 @test
 async def 잘못된_글자를_그림과_견주어_되돌린다(a):
     if not online('https://cdn.jsdelivr.net/npm/utif@3.1.0/package.json'):return'건너뜀: 외부 부품을 받을 수 없는 곳'
