@@ -1,0 +1,62 @@
+# 문서 필기·서명 시험판(비공개). 링크로 여는 판에 pen.js와 PDF에 합치는 저장을 더한다
+& claude
+
+@ app.js en/app.js
+- window.moaShelf={
++ window.moaPen={get D(){return D},get P(){return P},get V(){return V},get mode(){return mode},setMode,lib,calm(){if(marking)setMarking(false);if(picking)setPicking(false)}};
++ window.moaShelf={
+
+- [()=>marking,()=>setMarking(false)],
++ [()=>document.body.classList.contains('penning'),()=>dispatchEvent(new Event('moapenclose'))],[()=>marking,()=>setMarking(false)],
+
+# 자료 옮기기에 필기를 함께 담는다
+@ app.js en/app.js
+- {const w=await window.moaPair?.dump().catch(e=>(console.error(e),null));
++ {const w=await window.moaPen?.dump?.();if(w&&Object.keys(w).length)o.ink=w}
++     {const w=await window.moaPair?.dump().catch(e=>(console.error(e),null));
+
+-     if(o.pairs&&window.moaPair){
++     if(o.ink&&window.moaPen?.load){const w=await window.moaPen.load(o.ink).catch(e=>{console.error(e);full=true;return null});if(w){got.ink=w.n;same+=w.same}}
++     if(o.pairs&&window.moaPair){
+
+- {const c=await window.moaPair?.count().catch(()=>0);
++ {const c=await window.moaPen?.count?.().catch(()=>0);if(c)L.push(window.UILANG==='en'?`writing on ${c} document${c>1?'s':''}`:`필기한 문서 ${c}개`)}{const c=await window.moaPair?.count().catch(()=>0);
+
+- if(got.pair)G.push(
++ if(got.ink)G.push(window.UILANG==='en'?`writing on ${got.ink} document${got.ink>1?'s':''}`:`문서 ${got.ink}개의 필기`);if(got.pair)G.push(
+
+@ index.html
+- <script src="load.js"></script>
++ <script src="load.js"></script><script type="module" src="pen.js"></script>
+
+- <title>모아리즈(MoaReads)</title>
++ <title>모아리즈 필기·서명 시험판</title>
+
+- <i class="beta">시험판</i>
++ <i class="beta">필기 시험판</i>
+
+- <p class="tag">읽고 듣고 쓰고 생각하는 문서·전자책·미디어</p>
++ <p class="tag">PDF, 한글, Word 문서를 열고 "필기"를 누르면 쪽 위에 쓰거나 서명할 수 있습니다</p>
+
+# 쪽에 합치기: moaFlat이 붙은 획은 주석이 아니라 쪽의 내용 맨 뒤에 그린다. 원래 내용은 q…Q로 감싸 좌표가 섞이지 않게 한다. 닫지 않은 q나 남는 Q가 있는 쪽이 있어 그 수를 세어 맞춘다(Z: 모자란 q, D: 끝에 열려 있는 q)
+@ lib/pdf.worker.min.js
+- async saveNewAnnotations(e,t,n,a,r){if(this.xfaFactory)throw new Error("XFA: Cannot save new annotations.");
++ async saveNewAnnotations(e,t,n,a,r){if(this.xfaFactory)throw new Error("XFA: Cannot save new annotations.");if(n.length&&n.every(e=>e.moaFlat)){const e=async e=>{const t=new Dict(this.xref);t.set("Length",e.length);const n=this.xref.getNewTemporaryRef();r.put(n,{data:new StringStream(e,t)});return n};let Z=0,D=0;try{const e=await this.getContentStream();e.isAsync||e.str||e.reset?.();const t=new EvaluatorPreprocessor(e,this.xref);for(const e={};;){e.fn=e.args=null;if(!t.read(e))break;e.fn===Se?D++:e.fn===Ae&&(D--,Z=Math.min(Z,D))}}catch(e){warn("moaFlat: "+e)}const t=["Q ".repeat(1+D-Z)];for(const e of n){const n=(await InkAnnotation.createNewAppearanceStream(e,this.xref,{})).getString();t.push("q",n,"Q")}const a=this.pageDict.clone(),s=this.pageDict.getRaw("Contents"),i=s instanceof Ref?await this.xref.fetchIfRefAsync(s):s,o=Array.isArray(i)?i:s?[s]:[];a.set("Contents",[await e("q ".repeat(1-Z)+"\n"),...o,await e("\n"+t.join("\n")+"\n")]);r.put(this.ref,{data:a});return}
+
+@ README.md
+- ## 8. 글자 추출
++ ### 문서 필기·서명 (시험판)
++ 
++ PDF, 한글(HWP·HWPX), Word(DOCX)를 열고 **필기**를 누르면 쪽 위에 쓸 수 있습니다. 누르기 전에는 도구가 보이지 않습니다.
++ 
++ - **쓰기:** 한 손가락이나 마우스로 씁니다. 두 손가락으로 옮기고 확대합니다.
++ - **펜:** S펜이나 애플 펜슬이 닿으면 펜은 쓰고 손가락은 옮깁니다. **손가락으로도 쓰기**를 누르면 손가락으로도 씁니다.
++ - **지우개:** 닿은 획을 통째로 지웁니다.
++ - **서명:** 따로 뜨는 흰 칸에 크게 쓴 뒤 문서에서 옮기고 크기를 맞춥니다. 서명 그림을 넣는 기능이며 본인 확인이나 위변조 검증은 하지 않습니다.
++ - **저장:** 원본은 두고 새 PDF를 만듭니다. 만든 파일은 이름 끝에 **_필기**가 붙습니다. **쪽에 합치기**와 **주석으로 넣기** 가운데 고릅니다.
++ 
++ 한글과 Word 문서는 쪽을 그림으로 굳힌 PDF로 저장합니다. 그 PDF에서는 글자를 검색하거나 복사할 수 없습니다. 한컴 한글이나 Word에서 보던 것과 줄이나 쪽이 다를 수 있으니 보내기 전에 열어 확인하십시오.
++ 
++ 필기는 쓸 때마다 이 브라우저에 보관되며, 같은 파일을 다시 열면 나옵니다. **자료 옮기기**에도 함께 담깁니다. 가져올 때 같은 문서에 필기가 있으면 지우지 않고 더합니다.
++ 
++ ## 8. 글자 추출
